@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Ruas do Mundo - direção</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
+<style>
+  :root{--ink:#f4f7fb;--accent:#ff5a36;--bg:#10141a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  #world{position:fixed;inset:0}
+  .cesium-viewer-bottom{bottom:auto!important;top:max(6px,env(safe-area-inset-top));left:50%!important;transform:translateX(-50%);opacity:.75}
+  #menu{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:22px;padding-top:max(22px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:12px}
+  #menu h1{margin:0;font-size:34px;line-height:1.05}
+  #menu p{margin:0;opacity:.8}
+  input,button{font:inherit;font-size:17px;border-radius:14px;border:0;min-height:50px;padding:12px 14px}
+  input{background:#fff;color:#000;width:100%}
+  button{background:#242c38;color:var(--ink);cursor:pointer}
+  button.main{background:var(--accent);color:#fff;font-weight:700}
+  .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .row button{font-size:15px}
+  small{opacity:.7}
+  #hud{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}
+  #speed{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:150px;text-align:right;text-shadow:0 2px 6px #000a}
+  #speed b{display:block;font-size:54px;line-height:1;font-variant-numeric:tabular-nums}
+  #speed span{font-size:14px;opacity:.85}
+  #msg{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:#000a;padding:6px 12px;border-radius:10px;font-size:14px;max-width:90%;text-align:center;display:none}
+  #top{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+  #top button{min-height:40px;padding:6px 10px;font-size:13px;background:#000a;border:1px solid #fff4}
+  #top button.on{background:var(--accent);border-color:var(--accent)}
+  #wheelPad{position:absolute;left:0;bottom:0;width:45%;height:60%;pointer-events:auto}
+  #wheel{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:28px;width:120px;height:120px;border-radius:50%;border:10px solid #fffa;box-shadow:0 0 0 2px #0006 inset,0 2px 8px #0008}
+  #wheel::after{content:"";position:absolute;left:50%;top:50%;width:70%;height:10px;margin:-5px 0 0 -35%;background:#fffa;border-radius:5px}
+  #pedals{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:24px;display:flex;gap:12px;pointer-events:auto}
+  #pedals button{width:86px;height:110px;border-radius:18px;font-size:14px;font-weight:700;background:#000b;border:2px solid #fff6}
+  #pedals button.down{background:var(--accent);border-color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div id="world"></div>
+
+<div id="menu">
+  <h1>Ruas do Mundo</h1>
+  <p>Dirija pelas ruas reais, em 3D, de qualquer cidade.</p>
+  <label for="key"><small>Chave da API do Google (precisa da "Map Tiles API" ativada)</small></label>
+  <input id="key" type="text" autocomplete="off" placeholder="AIza...">
+  <label for="place"><small>Onde começar: coordenadas de uma rua (ex.: 40.7580, -73.9855) ou endereço</small></label>
+  <input id="place" type="text" placeholder="Ex.: Avenida Balboa, Cidade do Panamá">
+  <div class="row">
+    <button data-ll="40.7580,-73.9855">Nova York</button>
+    <button data-ll="8.9736,-79.5296">Cidade do Panamá</button>
+    <button data-ll="43.6476,-79.3870">Toronto</button>
+    <button data-ll="-3.7244,-38.4927">Fortaleza</button>
+  </div>
+  <button class="main" id="go">Dirigir</button>
+  <small id="info">Use o celular deitado. Dica: "Adicionar à Tela de Início" no Safari deixa em tela cheia.</small>
+</div>
+
+<div id="hud">
+  <div id="msg"></div>
+  <div id="top">
+    <button id="bCam">Câmera: trás</button>
+    <button id="bTilt">Volante: toque</button>
+    <button id="bShadow">Sombras</button>
+    <button id="bSound" class="on">Som</button>
+    <button id="bQual">Qualidade: média</button>
+    <button id="bExit">Sair</button>
+  </div>
+  <div id="speed"><b id="kmh">0</b><span id="gear">km/h · N</span></div>
+  <div id="wheelPad"><div id="wheel"></div></div>
+  <div id="pedals">
+    <button id="pBrake">FREIO<br>/ RÉ</button>
+    <button id="pGas">ACELERAR</button>
+  </div>
+</div>
+
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const C = Cesium;
+let msgTimer;
+function say(t, ms = 3000) {
+  $('msg').textContent = t; $('msg').style.display = 'block';
+  clearTimeout(msgTimer);
+  if (ms) msgTimer = setTimeout(() => { $('msg').style.display = 'none'; }, ms);
+}
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+$('key').value = store.get('svr_key');
+$('place').value = store.get('drv_place');
+document.querySelectorAll('[data-ll]').forEach(b => b.onclick = () => { $('place').value = b.dataset.ll; });
+
+/* ================= o carro (física simplificada, estilo arcade realista) ================= */
+const CAR = {
+  wheelbase: 2.7, maxSpeed: 50, maxReverse: 8,
+  accel: 4.2, brake: 9.5, maxSteer: 0.6,
+  gears: [0, 18, 38, 62, 92, 130, 999] // km/h onde cada marcha termina
+};
+const car = {
+  lon: 0, lat: 0, h: 0,        // posição (radianos / metros)
+  heading: 0,                 // radianos, 0 = norte, sentido horário
+  speed: 0, steer: 0, pitch: 0,
+  gas: 0, brake: 0, steerIn: 0
+};
+
+/* ================= viewer e mapa 3D ================= */
+let viewer, scene, tiles, carModel = null, modelYaw = 0;
+let camMode = 'chase', ready = false;
+const quality = [['baixa', 20], ['média', 12], ['alta', 6]];
+let qIx = 1;
+
+async function setupWorld(key) {
+  C.Ion.defaultAccessToken = '';
+  viewer = new C.Viewer('world', {
+    animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
+    homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+    fullscreenButton: false, infoBox: false, selectionIndicator: false,
+    baseLayer: false, requestRenderMode: false, shadows: false,
+    msaaSamples: 1
+  });
+  scene = viewer.scene;
+  scene.globe.show = false;                      // só o mapa 3D do Google
+  scene.screenSpaceCameraController.enableInputs = false;
+  scene.postProcessStages.fxaa.enabled = true;
+  scene.fog.enabled = true;
+  scene.fog.density = 0.0004;
+  scene.skyAtmosphere.show = true;
+  scene.camera.frustum.fov = C.Math.toRadians(68);
+  scene.camera.frustum.near = 0.2;
+  scene.shadowMap.softShadows = false;
+  scene.shadowMap.darkness = 0.45;
+  scene.shadowMap.maximumDistance = 220;
+
+  tiles = await C.Cesium3DTileset.fromUrl(
+    'https://tile.googleapis.com/v1/3dtiles/root.json?key=' + encodeURIComponent(key),
+    { showCreditsOnScreen: true, maximumScreenSpaceError: quality[qIx][1], skipLevelOfDetail: true, cacheBytes: 384 * 1024 * 1024 }
+  );
+  scene.primitives.add(tiles);
+  tiles.tileFailed.addEventListener(() => say('Algumas partes do mapa não carregaram. Confira a internet ou a chave.'));
+}
+
+/* sol da tarde no lugar escolhido (deixa a luz realista) */
+function setAfternoon(lonDeg) {
+  const now = new Date();
+  const utcHour = 15.5 - lonDeg / 15;          // 15h30 no horário solar local
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
+  d.setTime(d.getTime() + utcHour * 3600 * 1000);
+  viewer.clock.currentTime = C.JulianDate.fromDate(d);
+  viewer.clock.shouldAnimate = false;
+}
+
+/* carro 3D (modelo aberto da Khronos); se falhar, segue só com a câmera interna */
+const MODELS = [
+  ['https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/CarConcept/glTF-Binary/CarConcept.glb', 0],
+  ['https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/ToyCar/glTF-Binary/ToyCar.glb', 0]
+];
+async function loadCar() {
+  for (const [url, yaw] of MODELS) {
+    try {
+      const m = await C.Model.fromGltfAsync({ url, shadows: C.ShadowMode.ENABLED, minimumPixelSize: 0 });
+      scene.primitives.add(m);
+      await new Promise((ok, fail) => {
+        const to = setTimeout(() => fail(new Error('timeout')), 15000);
+        m.readyEvent.addEventListener(() => { clearTimeout(to); ok(); });
+        m.errorEvent.addEventListener(() => { clearTimeout(to); fail(new Error('erro')); });
+      }).catch(err => { scene.primitives.remove(m); throw err; });
+      const radius = m.boundingSphere.radius || 1;
+      m.scale = 2.4 / radius;                  // tamanho de um carro de verdade (~4,6 m)
+      carModel = m; modelYaw = yaw;
+      return;
+    } catch (e) { /* tenta o próximo */ }
+  }
+  camMode = 'driver';
+  $('bCam').textContent = 'Câmera: motorista';
+  say('Não consegui carregar o modelo do carro. Usando a visão do motorista.');
+}
+
+/* ================= encontrar o lugar ================= */
+async function findLocation(text, key) {
+  const m = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (m) return { lat: +m[1], lng: +m[2] };
+  await new Promise((ok, fail) => {
+    if (window.google && google.maps) return ok();
+    window.__geoInit = ok;
+    const s = document.createElement('script');
+    s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&callback=__geoInit';
+    s.onerror = () => fail(new Error('Não consegui buscar o endereço.'));
+    document.head.appendChild(s);
+  });
+  const r = await new google.maps.Geocoder().geocode({ address: text });
+  if (!r.results.length) throw new Error('Endereço não encontrado.');
+  const l = r.results[0].geometry.location;
+  return { lat: l.lat(), lng: l.lng() };
+}
+
+/* ================= chão e paredes ================= */
+const tmpCarto = new C.Cartographic();
+function groundAt(lon, lat, approxH) {
+  // pergunta ao mapa 3D qual é a altura do chão neste ponto
+  const p = C.Cartesian3.fromRadians(lon, lat, approxH + 2);
+  const exclude = carModel ? [carModel] : [];
+  const g = scene.clampToHeight(p, exclude);
+  if (!g) return null;
+  C.Cartographic.fromCartesian(g, C.Ellipsoid.WGS84, tmpCarto);
+  return tmpCarto.height;
+}
+
+function offsetLL(lon, lat, heading, meters) {
+  const R = 6378137;
+  const dN = Math.cos(heading) * meters, dE = Math.sin(heading) * meters;
+  return [lon + dE / (R * Math.cos(lat)), lat + dN / R];
+}
+
+/* ================= controles ================= */
+// volante por toque: arraste para os lados na área da esquerda
+let wheelTouch = null;
+const pad = $('wheelPad');
+pad.addEventListener('pointerdown', e => { wheelTouch = { id: e.pointerId, x: e.clientX }; pad.setPointerCapture(e.pointerId); });
+pad.addEventListener('pointermove', e => {
+  if (!wheelTouch || e.pointerId !== wheelTouch.id || tilt) return;
+  car.steerIn = Math.max(-1, Math.min(1, (e.clientX - wheelTouch.x) / 80));
+});
+const padUp = () => { wheelTouch = null; if (!tilt) car.steerIn = 0; };
+pad.addEventListener('pointerup', padUp);
+pad.addEventListener('pointercancel', padUp);
+
+function pedal(btn, prop) {
+  const on = e => { car[prop] = 1; btn.classList.add('down'); e.preventDefault(); };
+  const off = () => { car[prop] = 0; btn.classList.remove('down'); };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointercancel', off);
+  btn.addEventListener('pointerleave', off);
+}
+pedal($('pGas'), 'gas');
+pedal($('pBrake'), 'brake');
+
+// teclado (para testar no computador): setas ou WASD
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; });
+
+// volante por inclinação: segure o celular como um volante
+let tilt = false, tiltZero = 0, lastBeta = 0;
+addEventListener('deviceorientation', e => {
+  if (e.beta === null) return;
+  const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
+  lastBeta = (ang === 90 ? 1 : -1) * e.beta;
+  if (tilt) car.steerIn = Math.max(-1, Math.min(1, (lastBeta - tiltZero) / 28));
+});
+async function askMotion() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission)
+      return (await DeviceOrientationEvent.requestPermission()) === 'granted';
+    return true;
+  } catch { return false; }
+}
+
+/* ================= som do motor ================= */
+let audio = null, soundOn = true;
+function startSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+    o1.type = 'sawtooth'; o2.type = 'square';
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const g = ctx.createGain(); g.gain.value = 0;
+    o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(ctx.destination);
+    o1.start(); o2.start();
+    audio = { ctx, o1, o2, g, lp };
+  } catch { audio = null; }
+}
+function updateSound(rpm, throttle) {
+  if (!audio) return;
+  const t = audio.ctx.currentTime;
+  const f = 38 + rpm * 95;
+  audio.o1.frequency.setTargetAtTime(f, t, 0.05);
+  audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
+  audio.lp.frequency.setTargetAtTime(300 + throttle * 900 + rpm * 400, t, 0.08);
+  audio.g.gain.setTargetAtTime(soundOn ? 0.05 + throttle * 0.07 : 0, t, 0.1);
+}
+
+/* ================= física ================= */
+let lastT = 0, smoothH = null, wallCooldown = 0, frame = 0;
+const camState = { heading: 0 };
+
+function physics(dt) {
+  const gas = Math.max(car.gas, keys['arrowup'] || keys['w'] || 0);
+  const brk = Math.max(car.brake, keys['arrowdown'] || keys['s'] || 0);
+  let steerIn = car.steerIn;
+  if (keys['arrowleft'] || keys['a']) steerIn = -1;
+  if (keys['arrowright'] || keys['d']) steerIn = 1;
+
+  const v = car.speed;
+  // aceleração: forte no começo, menor perto da velocidade máxima
+  if (gas) car.speed += CAR.accel * gas * Math.max(0, 1 - v / CAR.maxSpeed) * dt * (v < 0 ? 3 : 1);
+  if (brk) {
+    if (v > 0.5) car.speed -= CAR.brake * brk * dt;           // freando
+    else car.speed -= 3 * brk * dt;                             // engata a ré
+  }
+  // atrito do pneu + resistência do ar
+  const drag = 0.35 + 0.0009 * v * v;
+  if (!gas && !brk) car.speed -= Math.sign(v) * Math.min(Math.abs(v), drag * dt * 2.2);
+  else car.speed -= Math.sign(v) * drag * dt * 0.6;
+  car.speed = Math.max(-CAR.maxReverse, Math.min(CAR.maxSpeed, car.speed));
+
+  // direção: o volante responde com suavidade e "pesa" em alta velocidade
+  car.steer += (steerIn - car.steer) * Math.min(1, dt * 6);
+  const steerAngle = car.steer * CAR.maxSteer / (1 + Math.abs(car.speed) / 11);
+  const yawRate = car.speed / CAR.wheelbase * Math.tan(steerAngle);
+  const newHeading = car.heading + yawRate * dt;
+
+  // movimento
+  const dist = car.speed * dt;
+  if (Math.abs(dist) < 1e-4) { car.heading = newHeading; return; }
+  const [nlon, nlat] = offsetLL(car.lon, car.lat, newHeading, dist);
+
+  // checa parede 2,5 m à frente (ou atrás, na ré)
+  frame++;
+  if (frame % 2 === 0) {
+    const [plon, plat] = offsetLL(car.lon, car.lat, newHeading, Math.sign(dist) * 2.6);
+    const hp = groundAt(plon, plat, car.h + 1.5);
+    if (hp !== null && hp - car.h > 1.3 && wallCooldown <= 0) {
+      const hit = Math.abs(car.speed) * 3.6;
+      car.speed = -car.speed * 0.25;               // batida: quica para trás
+      wallCooldown = 0.4;
+      if (hit > 15) say('Bateu a ' + hit.toFixed(0) + ' km/h!', 1500);
+      if (navigator.vibrate) navigator.vibrate(120);
+      return;
+    }
+  }
+  wallCooldown -= dt;
+
+  const g = groundAt(nlon, nlat, car.h + 1.5);
+  car.lon = nlon; car.lat = nlat; car.heading = newHeading;
+  if (g !== null && Math.abs(g - car.h) < 3) {
+    const rise = g - car.h;
+    car.pitch += (Math.atan2(rise, Math.abs(dist) || 1) - car.pitch) * 0.15;
+    car.h += rise * Math.min(1, dt * 10);          // suspensão: acompanha o chão suavemente
+  }
+}
+
+/* ================= câmera e desenho ================= */
+const scratch = { up: new C.Cartesian3(), fwd: new C.Cartesian3(), enu: new C.Matrix4() };
+
+function placeCarAndCamera(t) {
+  const pos = C.Cartesian3.fromRadians(car.lon, car.lat, car.h);
+  C.Transforms.eastNorthUpToFixedFrame(pos, C.Ellipsoid.WGS84, scratch.enu);
+  const east = C.Matrix4.multiplyByPointAsVector(scratch.enu, C.Cartesian3.UNIT_X, new C.Cartesian3());
+  const north = C.Matrix4.multiplyByPointAsVector(scratch.enu, C.Cartesian3.UNIT_Y, new C.Cartesian3());
+  const up = C.Matrix4.multiplyByPointAsVector(scratch.enu, C.Cartesian3.UNIT_Z, new C.Cartesian3());
+
+  if (carModel) {
+    const hpr = new C.HeadingPitchRoll(car.heading - Math.PI / 2 + modelYaw, car.pitch, 0);
+    carModel.modelMatrix = C.Transforms.headingPitchRollToFixedFrame(pos, hpr);
+    carModel.show = camMode === 'chase';
+  }
+
+  const shake = Math.min(1, Math.abs(car.speed) / 40) * 0.015;
+  if (camMode === 'driver') {
+    const eye = C.Cartesian3.add(pos, C.Cartesian3.multiplyByScalar(up, 1.2, new C.Cartesian3()), new C.Cartesian3());
+    scene.camera.setView({
+      destination: eye,
+      orientation: { heading: car.heading + car.steer * 0.12, pitch: car.pitch - 0.04 + Math.sin(t * 23) * shake, roll: -car.steer * 0.02 * Math.min(1, Math.abs(car.speed) / 15) }
+    });
+  } else {
+    // câmera de trás que "atrasa" um pouco nas curvas, como nos jogos
+    let d = car.heading - camState.heading;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    camState.heading += d * 0.08;
+    const back = 7.5 + Math.abs(car.speed) * 0.05, height = 2.6;
+    const fwd = C.Cartesian3.add(
+      C.Cartesian3.multiplyByScalar(north, Math.cos(camState.heading), new C.Cartesian3()),
+      C.Cartesian3.multiplyByScalar(east, Math.sin(camState.heading), new C.Cartesian3()), new C.Cartesian3());
+    const eye = C.Cartesian3.add(pos,
+      C.Cartesian3.add(C.Cartesian3.multiplyByScalar(fwd, -back, new C.Cartesian3()),
+        C.Cartesian3.multiplyByScalar(up, height, new C.Cartesian3()), new C.Cartesian3()), new C.Cartesian3());
+    const target = C.Cartesian3.add(pos, C.Cartesian3.multiplyByScalar(up, 1.1 + Math.sin(t * 23) * shake * 4, new C.Cartesian3()), new C.Cartesian3());
+    const dir = C.Cartesian3.normalize(C.Cartesian3.subtract(target, eye, new C.Cartesian3()), new C.Cartesian3());
+    scene.camera.setView({ destination: eye, orientation: { direction: dir, up } });
+  }
+}
+
+function hudUpdate() {
+  const kmh = Math.abs(car.speed) * 3.6;
+  let gear = 'N', rpm = 0.15;
+  if (car.speed < -0.3) { gear = 'R'; rpm = 0.2 + kmh / 30; }
+  else if (kmh > 0.5) {
+    let i = 1;
+    while (kmh > CAR.gears[i]) i++;
+    gear = String(i);
+    rpm = 0.2 + 0.8 * (kmh - CAR.gears[i - 1]) / (CAR.gears[i] - CAR.gears[i - 1]);
+  }
+  $('kmh').textContent = kmh.toFixed(0);
+  $('gear').textContent = 'km/h · ' + gear;
+  updateSound(Math.min(1, rpm), Math.max(car.gas, keys['arrowup'] || keys['w'] || 0));
+}
+
+function tick() {
+  const now = performance.now() / 1000;
+  const dt = lastT ? Math.min(0.05, now - lastT) : 0.016;
+  lastT = now;
+  if (ready) {
+    physics(dt);
+    placeCarAndCamera(now);
+    hudUpdate();
+  }
+}
+
+/* ================= começar ================= */
+async function start() {
+  const key = $('key').value.trim(), place = $('place').value.trim();
+  if (!key) { $('info').textContent = 'Coloque a sua chave da API primeiro.'; return; }
+  if (!place) { $('info').textContent = 'Escolha onde começar.'; return; }
+  store.set('svr_key', key); store.set('drv_place', place);
+  startSound();
+  $('info').textContent = 'Carregando o mapa 3D…';
+  try {
+    const loc = await findLocation(place, key);
+    await setupWorld(key);
+    setAfternoon(loc.lng);
+    car.lon = C.Math.toRadians(loc.lng);
+    car.lat = C.Math.toRadians(loc.lat);
+
+    // câmera no alto enquanto as ruas carregam
+    scene.camera.setView({ destination: C.Cartesian3.fromDegrees(loc.lng, loc.lat, 350), orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 } });
+    $('menu').style.display = 'none';
+    $('hud').style.display = 'block';
+    say('Carregando as ruas…', 0);
+
+    const carto = [C.Cartographic.fromDegrees(loc.lng, loc.lat)];
+    await new Promise(r => setTimeout(r, 2500));
+    const [res] = await scene.sampleHeightMostDetailed(carto);
+    car.h = (res && isFinite(res.height)) ? res.height : 0;
+    camState.heading = car.heading;
+    await loadCar();
+    viewer.scene.preRender.addEventListener(tick);
+    ready = true;
+    say('Pronto! Acelere com o botão da direita e arraste à esquerda para virar.', 4000);
+  } catch (e) {
+    $('menu').style.display = 'flex';
+    $('hud').style.display = 'none';
+    $('info').textContent = (e && e.message) ? 'Erro: ' + e.message : 'Não consegui carregar o mapa. Confira a chave e se a "Map Tiles API" está ativada.';
+  }
+}
+$('go').onclick = start;
+
+/* ================= botões do topo ================= */
+$('bCam').onclick = () => {
+  if (!carModel) { say('Sem modelo de carro: só a visão do motorista.'); return; }
+  camMode = camMode === 'chase' ? 'driver' : 'chase';
+  $('bCam').textContent = camMode === 'chase' ? 'Câmera: trás' : 'Câmera: motorista';
+};
+$('bTilt').onclick = async () => {
+  if (!tilt && !(await askMotion())) { say('Sem permissão para o giroscópio.'); return; }
+  tilt = !tilt;
+  tiltZero = lastBeta;
+  car.steerIn = 0;
+  $('bTilt').textContent = tilt ? 'Volante: inclinar' : 'Volante: toque';
+  $('bTilt').classList.toggle('on', tilt);
+  if (tilt) say('Segure o celular reto e incline como um volante.');
+};
+$('bShadow').onclick = () => {
+  viewer.shadows = !viewer.shadows;
+  $('bShadow').classList.toggle('on', viewer.shadows);
+  if (viewer.shadows) say('Sombras ligadas: mais bonito, porém mais pesado.');
+};
+$('bSound').onclick = () => {
+  soundOn = !soundOn;
+  if (audio) audio.ctx.resume();
+  $('bSound').classList.toggle('on', soundOn);
+};
+$('bQual').onclick = () => {
+  qIx = (qIx + 1) % quality.length;
+  if (tiles) tiles.maximumScreenSpaceError = quality[qIx][1];
+  $('bQual').textContent = 'Qualidade: ' + quality[qIx][0];
+};
+$('bExit').onclick = () => location.reload();
+}
+</script>
+</body>
+</html>

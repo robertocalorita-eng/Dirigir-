@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Ruas do Mundo - direção</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
+<title>Ruas do Mundo - Street View</title>
 <style>
   :root{--ink:#f4f7fb;--accent:#ff5a36;--bg:#10141a}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-  #world{position:fixed;inset:0}
-  .cesium-viewer-bottom{bottom:auto!important;top:max(6px,env(safe-area-inset-top));left:50%!important;transform:translateX(-50%);opacity:.75}
+  /* a foto termina acima do painel, para o logo e os créditos do Google ficarem sempre visíveis */
+  #pano{position:fixed;inset:0 0 26vh 0;background:#000}
+  body.nodash #pano{inset:0}
+  #block{position:fixed;inset:0;z-index:2}
+  #vig{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 45%,rgba(0,0,0,.55) 100%);opacity:.4;transition:opacity .3s}
   #menu{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:22px;padding-top:max(22px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:12px}
   #menu h1{margin:0;font-size:34px;line-height:1.05}
   #menu p{margin:0;opacity:.8}
@@ -23,35 +25,40 @@
   .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .row button{font-size:15px}
   small{opacity:.7}
-  #hud{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}
-  #speed{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:150px;text-align:right;text-shadow:0 2px 6px #000a}
-  #speed b{display:block;font-size:54px;line-height:1;font-variant-numeric:tabular-nums}
-  #speed span{font-size:14px;opacity:.85}
-  #msg{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:#000a;padding:6px 12px;border-radius:10px;font-size:14px;max-width:90%;text-align:center;display:none}
-  #top{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+
+  /* painel do carro */
+  #cockpit{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:170px;z-index:4;display:none;pointer-events:none}
+  #dash{position:absolute;inset:0;width:100%;height:100%}
+  #wheel{position:absolute;left:50%;bottom:-38%;width:62vh;max-width:78vw;aspect-ratio:1;transform:translateX(-50%);transition:transform .05s linear}
+  #gauge{position:absolute;left:50%;bottom:20%;width:120px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 4px #000}
+  #gauge b{display:block;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+  #gauge span{font-size:12px;opacity:.85}
+  #steerPad{position:fixed;left:0;bottom:0;width:42%;height:55%;z-index:6;display:none}
+  #pedals{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:none;gap:10px}
+  #pedals button{width:78px;height:104px;border-radius:16px;font-size:13px;font-weight:700;background:#000b;border:2px solid #fff6;padding:6px}
+  #pedals button.down{background:var(--accent);border-color:var(--accent)}
+  #top{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:7;display:none;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
   #top button{min-height:40px;padding:6px 10px;font-size:13px;background:#000a;border:1px solid #fff4}
   #top button.on{background:var(--accent);border-color:var(--accent)}
-  #top button:not(#bMenu){display:none}
-  #top.open button{display:block}
-  #wheelPad{position:absolute;left:0;bottom:0;width:45%;height:60%;pointer-events:auto}
-  #wheel{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:28px;width:120px;height:120px;border-radius:50%;border:10px solid #fffa;box-shadow:0 0 0 2px #0006 inset,0 2px 8px #0008}
-  #wheel::after{content:"";position:absolute;left:50%;top:50%;width:70%;height:10px;margin:-5px 0 0 -35%;background:#fffa;border-radius:5px}
-  #pedals{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:24px;display:flex;gap:12px;pointer-events:auto}
-  #pedals button{width:86px;height:110px;border-radius:18px;font-size:14px;font-weight:700;background:#000b;border:2px solid #fff6}
-  #pedals button.down{background:var(--accent);border-color:var(--accent)}
+  #top button.x{display:none}
+  #top.open button.x{display:block}
+  #msg{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:7;background:#000b;padding:6px 12px;border-radius:10px;font-size:14px;max-width:70%;text-align:center;display:none}
+  #street{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:7;font-size:13px;background:#0008;padding:4px 10px;border-radius:8px;display:none;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
 
-<div id="world"></div>
+<div id="pano"></div>
+<div id="block"></div>
+<div id="vig"></div>
 
 <div id="menu">
   <h1>Ruas do Mundo</h1>
-  <p>Dirija pelas ruas reais, em 3D, de qualquer cidade.</p>
-  <label for="key"><small>Chave da API do Google (precisa da "Map Tiles API" ativada)</small></label>
+  <p>Dirija pelas fotos reais do Street View, de dentro do carro.</p>
+  <label for="key"><small>Chave da API do Google (precisa da "Maps JavaScript API" ativada)</small></label>
   <input id="key" type="text" autocomplete="off" placeholder="AIza...">
-  <label for="place"><small>Onde começar: coordenadas de uma rua (ex.: 40.7580, -73.9855) ou endereço</small></label>
-  <input id="place" type="text" placeholder="Ex.: Avenida Balboa, Cidade do Panamá">
+  <label for="place"><small>Onde começar: endereço ou coordenadas</small></label>
+  <input id="place" type="text" placeholder="Ex.: Avenida Beira-Mar, Fortaleza">
   <div class="row">
     <button data-ll="40.7580,-73.9855">Nova York</button>
     <button data-ll="8.9736,-79.5296">Cidade do Panamá</button>
@@ -59,203 +66,165 @@
     <button data-ll="-3.7244,-38.4927">Fortaleza</button>
   </div>
   <button class="main" id="go">Dirigir</button>
-  <small id="info">Use o celular deitado. Dica: "Adicionar à Tela de Início" no Safari deixa em tela cheia.</small>
+  <small id="info">Use o celular deitado. "Adicionar à Tela de Início" no Safari deixa em tela cheia.</small>
 </div>
 
-<div id="hud">
-  <div id="msg"></div>
-  <div id="top">
-    <button id="bMenu">Menu</button>
-    <button id="bCam">Câmera: trás</button>
-    <button id="bTilt">Volante: toque</button>
-    <button id="bShadow">Sombras</button>
-    <button id="bSound" class="on">Som</button>
-    <button id="bQual">Qualidade: alta</button>
-    <button id="bExit">Sair</button>
-  </div>
-  <div id="speed"><b id="kmh">0</b><span id="gear">km/h · N</span></div>
-  <div id="wheelPad"><div id="wheel"></div></div>
-  <div id="pedals">
-    <button id="pBrake">FREIO<br>/ RÉ</button>
-    <button id="pGas">ACELERAR</button>
-  </div>
+<div id="street"></div>
+<div id="msg"></div>
+
+<div id="cockpit">
+  <svg id="dash" viewBox="0 0 1000 340" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="dg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2a2d33"/><stop offset=".25" stop-color="#16181c"/><stop offset="1" stop-color="#08090b"/>
+      </linearGradient>
+      <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5b606a" stop-opacity=".9"/><stop offset="1" stop-color="#5b606a" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path d="M0 120 Q500 40 1000 120 L1000 340 L0 340 Z" fill="url(#dg)"/>
+    <path d="M0 120 Q500 40 1000 120 L1000 132 Q500 54 0 132 Z" fill="url(#hl)"/>
+    <path d="M380 150 Q500 120 620 150 L610 230 Q500 210 390 230 Z" fill="#0c0d10" stroke="#30343b" stroke-width="2"/>
+  </svg>
+  <svg id="wheel" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="86" fill="none" stroke="#1b1c20" stroke-width="20"/>
+    <circle cx="100" cy="100" r="86" fill="none" stroke="#3a3d44" stroke-width="3" stroke-dasharray="2 6"/>
+    <path d="M18 100 Q100 120 182 100" fill="none" stroke="#1b1c20" stroke-width="16"/>
+    <path d="M100 112 L100 186" stroke="#1b1c20" stroke-width="16"/>
+    <circle cx="100" cy="106" r="24" fill="#24262b" stroke="#41454d" stroke-width="2"/>
+    <rect x="96" y="12" width="8" height="12" rx="2" fill="#c33"/>
+  </svg>
+  <div id="gauge"><b id="kmh">0</b><span id="gear">km/h · N</span></div>
 </div>
 
-<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/';</script>
-<script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<div id="steerPad"></div>
+<div id="pedals">
+  <button id="pBrake">FREIO<br>/ RÉ</button>
+  <button id="pGas">ACELERAR</button>
+</div>
+
+<div id="top">
+  <button id="bMenu">Menu</button>
+  <button class="x" id="bTilt">Volante: toque</button>
+  <button class="x" id="bDash" >Painel: ligado</button>
+  <button class="x on" id="bSound">Som</button>
+  <button class="x" id="bExit">Sair</button>
+</div>
+
 <script>
 {
 const $ = id => document.getElementById(id);
-const C = Cesium;
-let msgTimer;
-function say(t, ms = 3000) {
+let msgT;
+function say(t, ms = 2500) {
   $('msg').textContent = t; $('msg').style.display = 'block';
-  clearTimeout(msgTimer);
-  if (ms) msgTimer = setTimeout(() => { $('msg').style.display = 'none'; }, ms);
+  clearTimeout(msgT); if (ms) msgT = setTimeout(() => $('msg').style.display = 'none', ms);
 }
 const store = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} }
 };
 $('key').value = store.get('svr_key');
-$('place').value = store.get('drv_place');
+$('place').value = store.get('sv_place');
 document.querySelectorAll('[data-ll]').forEach(b => b.onclick = () => { $('place').value = b.dataset.ll; });
 
-/* ================= o carro (física simplificada, estilo arcade realista) ================= */
-const CAR = {
-  wheelbase: 2.7, maxSpeed: 50, maxReverse: 8,
-  accel: 4.2, brake: 9.5, maxSteer: 0.6,
-  gears: [0, 18, 38, 62, 92, 130, 999] // km/h onde cada marcha termina
-};
-const car = {
-  lon: 0, lat: 0, h: 0,        // posição (radianos / metros)
-  heading: 0,                 // radianos, 0 = norte, sentido horário
-  speed: 0, steer: 0, pitch: 0,
-  gas: 0, brake: 0, steerIn: 0
-};
+/* ---------- estado do carro ---------- */
+const car = { speed: 0, heading: 0, steer: 0, steerIn: 0, gas: 0, brake: 0, progress: 0 };
+const MAX = 22;          // m/s (~80 km/h): acima disso as fotos não carregam a tempo
+const GAP = 10;          // distância média entre fotos do Street View (m)
+const GEARS = [0, 18, 35, 55, 999];
+let pano, links = [], loading = false, lastLink = 0;
 
-/* ================= viewer e mapa 3D ================= */
-let viewer, scene, tiles, carModel = null, modelYaw = 0;
-let camMode = 'chase', ready = false;
-const quality = [['baixa', 16], ['média', 8], ['alta', 4]];
-let qIx = 2;
-
-async function setupWorld(key) {
-  C.Ion.defaultAccessToken = '';
-  viewer = new C.Viewer('world', {
-    animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
-    homeButton: false, sceneModePicker: false, navigationHelpButton: false,
-    fullscreenButton: false, infoBox: false, selectionIndicator: false,
-    baseLayer: false, requestRenderMode: false, shadows: false,
-    msaaSamples: 1
-  });
-  // desenha na resolução real da tela do iPhone (antes estava na metade: por isso ficava borrado)
-  viewer.useBrowserRecommendedResolution = false;
-  viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
-  scene = viewer.scene;
-  scene.globe.show = false;                      // só o mapa 3D do Google
-  scene.screenSpaceCameraController.enableInputs = false;
-  scene.postProcessStages.fxaa.enabled = true;
-  scene.fog.enabled = true;
-  scene.fog.density = 0.0004;
-  scene.skyAtmosphere.show = true;
-  scene.camera.frustum.fov = C.Math.toRadians(68);
-  scene.camera.frustum.near = 0.2;
-  scene.shadowMap.softShadows = false;
-  scene.shadowMap.darkness = 0.45;
-  scene.shadowMap.maximumDistance = 220;
-
-  tiles = await C.Cesium3DTileset.fromUrl(
-    'https://tile.googleapis.com/v1/3dtiles/root.json?key=' + encodeURIComponent(key),
-    { showCreditsOnScreen: true, maximumScreenSpaceError: quality[qIx][1], skipLevelOfDetail: true, cacheBytes: 384 * 1024 * 1024 }
-  );
-  scene.primitives.add(tiles);
-  tiles.tileFailed.addEventListener(() => say('Algumas partes do mapa não carregaram. Confira a internet ou a chave.'));
-}
-
-/* sol da tarde no lugar escolhido (deixa a luz realista) */
-function setAfternoon(lonDeg) {
-  const now = new Date();
-  const utcHour = 15.5 - lonDeg / 15;          // 15h30 no horário solar local
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
-  d.setTime(d.getTime() + utcHour * 3600 * 1000);
-  viewer.clock.currentTime = C.JulianDate.fromDate(d);
-  viewer.clock.shouldAnimate = false;
-}
-
-/* carro 3D (modelo aberto da Khronos); se falhar, segue só com a câmera interna */
-const MODELS = [
-  ['https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/CarConcept/glTF-Binary/CarConcept.glb', 0],
-  ['https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/ToyCar/glTF-Binary/ToyCar.glb', 0]
-];
-async function loadCar() {
-  for (const [url, yaw] of MODELS) {
-    try {
-      const m = await C.Model.fromGltfAsync({ url, shadows: C.ShadowMode.ENABLED, minimumPixelSize: 0 });
-      scene.primitives.add(m);
-      await new Promise((ok, fail) => {
-        const to = setTimeout(() => fail(new Error('timeout')), 15000);
-        m.readyEvent.addEventListener(() => { clearTimeout(to); ok(); });
-        m.errorEvent.addEventListener(() => { clearTimeout(to); fail(new Error('erro')); });
-      }).catch(err => { scene.primitives.remove(m); throw err; });
-      const radius = m.boundingSphere.radius || 1;
-      m.scale = 2.4 / radius;                  // tamanho de um carro de verdade (~4,6 m)
-      carModel = m; modelYaw = yaw;
-      return;
-    } catch (e) { /* tenta o próximo */ }
-  }
-  camMode = 'driver';
-  $('bCam').textContent = 'Câmera: motorista';
-  say('Não consegui carregar o modelo do carro. Usando a visão do motorista.');
-}
-
-/* ================= encontrar o lugar ================= */
-async function findLocation(text, key) {
-  const m = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
-  if (m) return { lat: +m[1], lng: +m[2] };
-  await new Promise((ok, fail) => {
+/* ---------- Google Maps ---------- */
+function loadMaps(key) {
+  return new Promise((ok, fail) => {
     if (window.google && google.maps) return ok();
-    window.__geoInit = ok;
+    window.__init = ok;
+    window.gm_authFailure = () => fail(new Error('Chave recusada. Ative a "Maps JavaScript API" e confira a restrição de sites da chave.'));
     const s = document.createElement('script');
-    s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&callback=__geoInit';
-    s.onerror = () => fail(new Error('Não consegui buscar o endereço.'));
+    s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&callback=__init';
+    s.onerror = () => fail(new Error('Não consegui carregar o Google Maps.'));
     document.head.appendChild(s);
   });
+}
+async function findLocation(text) {
+  const m = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (m) return { lat: +m[1], lng: +m[2] };
   const r = await new google.maps.Geocoder().geocode({ address: text });
   if (!r.results.length) throw new Error('Endereço não encontrado.');
   const l = r.results[0].geometry.location;
   return { lat: l.lat(), lng: l.lng() };
 }
 
-/* ================= chão e paredes ================= */
-const tmpCarto = new C.Cartographic();
-function groundAt(lon, lat, approxH) {
-  // pergunta ao mapa 3D qual é a altura do chão neste ponto
-  const p = C.Cartesian3.fromRadians(lon, lat, approxH + 2);
-  const exclude = carModel ? [carModel] : [];
-  const g = scene.clampToHeight(p, exclude);
-  if (!g) return null;
-  C.Cartographic.fromCartesian(g, C.Ellipsoid.WGS84, tmpCarto);
-  return tmpCarto.height;
+/* ---------- começar ---------- */
+async function start() {
+  const key = $('key').value.trim(), place = $('place').value.trim();
+  if (!key) { $('info').textContent = 'Coloque a sua chave da API.'; return; }
+  if (!place) { $('info').textContent = 'Escolha onde começar.'; return; }
+  store.set('svr_key', key); store.set('sv_place', place);
+  startSound();
+  $('info').textContent = 'Carregando…';
+  try {
+    await loadMaps(key);
+    const loc = await findLocation(place);
+    const res = await new google.maps.StreetViewService().getPanorama({ location: loc, radius: 150, preference: 'nearest', source: 'outdoor' });
+    const ls = res.data.links || [];
+    car.heading = ls.length ? ls[0].heading : 0;
+    pano = new google.maps.StreetViewPanorama($('pano'), {
+      pano: res.data.location.pano,
+      pov: { heading: car.heading, pitch: -2 }, zoom: 1,
+      disableDefaultUI: true, clickToGo: false, linksControl: false, panControl: false,
+      zoomControl: false, addressControl: false, fullscreenControl: false,
+      motionTracking: false, motionTrackingControl: false, showRoadLabels: false,
+      scrollwheel: false, disableDoubleClickZoom: true
+    });
+    pano.addListener('links_changed', () => { links = pano.getLinks() || []; });
+    pano.addListener('status_changed', () => { loading = false; });
+    pano.addListener('pano_changed', () => {
+      const loc = pano.getLocation();
+      if (loc && loc.shortDescription) { $('street').textContent = loc.shortDescription; }
+    });
+    $('menu').style.display = 'none';
+    for (const id of ['cockpit', 'steerPad', 'street']) $(id).style.display = 'block';
+    for (const id of ['pedals', 'top']) $(id).style.display = 'flex';
+    say('Segure ACELERAR. Arraste à esquerda para virar nas esquinas.', 4000);
+    requestAnimationFrame(loop);
+  } catch (e) {
+    $('info').textContent = (e && e.message) || 'Não achei Street View perto desse lugar.';
+  }
+}
+$('go').onclick = start;
+
+/* ---------- próxima foto: a rua mais alinhada com a direção do carro ---------- */
+const diff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
+function pickLink(dir) {
+  let best = null, bd = 65;
+  for (const l of links) {
+    const d = Math.abs(diff(l.heading, dir));
+    if (d < bd) { bd = d; best = l; }
+  }
+  return best;
 }
 
-function offsetLL(lon, lat, heading, meters) {
-  const R = 6378137;
-  const dN = Math.cos(heading) * meters, dE = Math.sin(heading) * meters;
-  return [lon + dE / (R * Math.cos(lat)), lat + dN / R];
-}
-
-/* ================= controles ================= */
-// volante por toque: arraste para os lados na área da esquerda
-let wheelTouch = null;
-const pad = $('wheelPad');
-pad.addEventListener('pointerdown', e => { wheelTouch = { id: e.pointerId, x: e.clientX }; pad.setPointerCapture(e.pointerId); });
-pad.addEventListener('pointermove', e => {
-  if (!wheelTouch || e.pointerId !== wheelTouch.id || tilt) return;
-  car.steerIn = Math.max(-1, Math.min(1, (e.clientX - wheelTouch.x) / 80));
-});
-const padUp = () => { wheelTouch = null; if (!tilt) car.steerIn = 0; };
-pad.addEventListener('pointerup', padUp);
-pad.addEventListener('pointercancel', padUp);
+/* ---------- controles ---------- */
+let pad = null, tilt = false, tiltZero = 0, lastBeta = 0;
+const sp = $('steerPad');
+sp.addEventListener('pointerdown', e => { pad = { id: e.pointerId, x: e.clientX }; sp.setPointerCapture(e.pointerId); });
+sp.addEventListener('pointermove', e => { if (pad && e.pointerId === pad.id && !tilt) car.steerIn = Math.max(-1, Math.min(1, (e.clientX - pad.x) / 80)); });
+const up = () => { pad = null; if (!tilt) car.steerIn = 0; };
+sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
 
 function pedal(btn, prop) {
   const on = e => { car[prop] = 1; btn.classList.add('down'); e.preventDefault(); };
   const off = () => { car[prop] = 0; btn.classList.remove('down'); };
   btn.addEventListener('pointerdown', on);
-  btn.addEventListener('pointerup', off);
-  btn.addEventListener('pointercancel', off);
-  btn.addEventListener('pointerleave', off);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(ev, off);
 }
-pedal($('pGas'), 'gas');
-pedal($('pBrake'), 'brake');
+pedal($('pGas'), 'gas'); pedal($('pBrake'), 'brake');
 
-// teclado (para testar no computador): setas ou WASD
 const keys = {};
 addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; });
 
-// volante por inclinação: segure o celular como um volante
-let tilt = false, tiltZero = 0, lastBeta = 0;
 addEventListener('deviceorientation', e => {
   if (e.beta === null) return;
   const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
@@ -270,7 +239,7 @@ async function askMotion() {
   } catch { return false; }
 }
 
-/* ================= som do motor ================= */
+/* ---------- som do motor ---------- */
 let audio = null, soundOn = true;
 function startSound() {
   try {
@@ -284,218 +253,103 @@ function startSound() {
     audio = { ctx, o1, o2, g, lp };
   } catch { audio = null; }
 }
-function updateSound(rpm, throttle) {
+function sound(rpm, thr) {
   if (!audio) return;
-  const t = audio.ctx.currentTime;
-  const f = 38 + rpm * 95;
+  const t = audio.ctx.currentTime, f = 38 + rpm * 95;
   audio.o1.frequency.setTargetAtTime(f, t, 0.05);
-  audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
-  audio.lp.frequency.setTargetAtTime(300 + throttle * 900 + rpm * 400, t, 0.08);
-  audio.g.gain.setTargetAtTime(soundOn ? 0.05 + throttle * 0.07 : 0, t, 0.1);
+  audio.o2.frequency.setTargetAtTime(f / 2, t, 0.05);
+  audio.lp.frequency.setTargetAtTime(300 + thr * 900 + rpm * 400, t, 0.08);
+  audio.g.gain.setTargetAtTime(soundOn ? 0.05 + thr * 0.07 : 0, t, 0.1);
 }
 
-/* ================= física ================= */
-let lastT = 0, smoothH = null, wallCooldown = 0, frame = 0;
-const camState = { heading: 0 };
-
-function physics(dt) {
+/* ---------- laço principal ---------- */
+let last = performance.now(), lastPov = '';
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const gas = Math.max(car.gas, keys['arrowup'] || keys['w'] || 0);
   const brk = Math.max(car.brake, keys['arrowdown'] || keys['s'] || 0);
   let steerIn = car.steerIn;
   if (keys['arrowleft'] || keys['a']) steerIn = -1;
   if (keys['arrowright'] || keys['d']) steerIn = 1;
 
+  // velocidade
   const v = car.speed;
-  // aceleração: forte no começo, menor perto da velocidade máxima
-  if (gas) car.speed += CAR.accel * gas * Math.max(0, 1 - v / CAR.maxSpeed) * dt * (v < 0 ? 3 : 1);
-  if (brk) {
-    if (v > 0.5) car.speed -= CAR.brake * brk * dt;           // freando
-    else car.speed -= 3 * brk * dt;                             // engata a ré
-  }
-  // atrito do pneu + resistência do ar
-  const drag = 0.35 + 0.0009 * v * v;
-  if (!gas && !brk) car.speed -= Math.sign(v) * Math.min(Math.abs(v), drag * dt * 2.2);
-  else car.speed -= Math.sign(v) * drag * dt * 0.6;
-  car.speed = Math.max(-CAR.maxReverse, Math.min(CAR.maxSpeed, car.speed));
+  if (gas) car.speed += 3.2 * Math.max(0, 1 - v / MAX) * dt;
+  if (brk) car.speed -= (v > 0.3 ? 8 : 2.5) * dt;
+  if (!gas && !brk) car.speed -= Math.sign(v) * Math.min(Math.abs(v), (0.6 + 0.002 * v * v) * dt);
+  car.speed = Math.max(-5, Math.min(MAX, car.speed));
 
-  // direção: o volante responde com suavidade e "pesa" em alta velocidade
+  // volante: gira a direção do carro (mais rápido quando anda devagar, como um carro de verdade)
   car.steer += (steerIn - car.steer) * Math.min(1, dt * 6);
-  const steerAngle = car.steer * CAR.maxSteer / (1 + Math.abs(car.speed) / 11);
-  const yawRate = car.speed / CAR.wheelbase * Math.tan(steerAngle);
-  const newHeading = car.heading + yawRate * dt;
+  const moving = Math.abs(car.speed) > 0.3;
+  if (moving) car.heading += car.steer * 55 * dt * Math.sign(car.speed) / (1 + Math.abs(car.speed) / 14);
+  else car.heading += car.steer * 25 * dt; // parado: olha para os lados
 
-  // movimento
-  const dist = car.speed * dt;
-  if (Math.abs(dist) < 1e-4) { car.heading = newHeading; return; }
-  const [nlon, nlat] = offsetLL(car.lon, car.lat, newHeading, dist);
-
-  // checa parede 2,5 m à frente (ou atrás, na ré)
-  frame++;
-  if (frame % 2 === 0) {
-    const [plon, plat] = offsetLL(car.lon, car.lat, newHeading, Math.sign(dist) * 2.6);
-    const hp = groundAt(plon, plat, car.h + 1.5);
-    // só conta como parede se for bem alto (prédio); bolhas de carros/pessoas "derretidos" no mapa são ignoradas
-    if (hp !== null && hp - car.h > 3.2 && wallCooldown <= 0) {
-      const hit = Math.abs(car.speed) * 3.6;
-      car.speed = -car.speed * 0.25;               // batida: quica para trás
-      wallCooldown = 0.4;
-      if (hit > 15) say('Bateu a ' + hit.toFixed(0) + ' km/h!', 1500);
-      if (navigator.vibrate) navigator.vibrate(120);
-      return;
+  // avançar pelas fotos
+  if (moving && pano) {
+    car.progress += car.speed * dt / GAP;
+    if (car.progress >= 1 || car.progress <= -0.6) {
+      const forward = car.progress > 0;
+      const dir = forward ? car.heading : car.heading + 180;
+      const l = pickLink(dir);
+      if (l && !loading) {
+        loading = true;
+        pano.setPano(l.pano);
+        // segue a curva da rua sozinho, a não ser que você esteja virando
+        if (Math.abs(car.steer) < 0.25) car.heading += diff(forward ? l.heading : l.heading + 180, car.heading) * 0.6;
+        car.progress = forward ? 0.12 : 0;
+        setTimeout(() => { loading = false; }, 400);
+      } else if (!l) {
+        car.progress = Math.max(-0.6, Math.min(1, car.progress));
+        car.speed *= 0.9;
+        if (Math.abs(car.speed) < 1) say('Fim da rua nessa direção: vire o volante.');
+      } else {
+        car.progress = forward ? 1 : -0.6;
+      }
     }
   }
-  wallCooldown -= dt;
 
-  const g = groundAt(nlon, nlat, car.h + 1.5);
-  car.lon = nlon; car.lat = nlat; car.heading = newHeading;
-  if (g !== null && g - car.h < 0.6 && car.h - g < 3) { // não "sobe" em cima das bolhas, só segue o asfalto
-    const rise = g - car.h;
-    car.pitch += (Math.atan2(rise, Math.abs(dist) || 1) - car.pitch) * 0.15;
-    car.h += rise * Math.min(1, dt * 10);          // suspensão: acompanha o chão suavemente
-  }
-}
-
-/* ================= câmera e desenho ================= */
-const scratch = { up: new C.Cartesian3(), fwd: new C.Cartesian3(), enu: new C.Matrix4() };
-
-function placeCarAndCamera(t) {
-  const pos = C.Cartesian3.fromRadians(car.lon, car.lat, car.h);
-  C.Transforms.eastNorthUpToFixedFrame(pos, C.Ellipsoid.WGS84, scratch.enu);
-  const east = C.Matrix4.multiplyByPointAsVector(scratch.enu, C.Cartesian3.UNIT_X, new C.Cartesian3());
-  const north = C.Matrix4.multiplyByPointAsVector(scratch.enu, C.Cartesian3.UNIT_Y, new C.Cartesian3());
-  const up = C.Matrix4.multiplyByPointAsVector(scratch.enu, C.Cartesian3.UNIT_Z, new C.Cartesian3());
-
-  if (carModel) {
-    const hpr = new C.HeadingPitchRoll(car.heading - Math.PI / 2 + modelYaw, car.pitch, 0);
-    carModel.modelMatrix = C.Transforms.headingPitchRollToFixedFrame(pos, hpr);
-    carModel.show = camMode === 'chase';
-  }
-
-  const shake = Math.min(1, Math.abs(car.speed) / 40) * 0.015;
-  if (camMode === 'driver') {
-    const eye = C.Cartesian3.add(pos, C.Cartesian3.multiplyByScalar(up, 1.2, new C.Cartesian3()), new C.Cartesian3());
-    scene.camera.setView({
-      destination: eye,
-      orientation: { heading: car.heading + car.steer * 0.12, pitch: car.pitch - 0.04 + Math.sin(t * 23) * shake, roll: -car.steer * 0.02 * Math.min(1, Math.abs(car.speed) / 15) }
-    });
-  } else {
-    // câmera de trás que "atrasa" um pouco nas curvas, como nos jogos
-    let d = car.heading - camState.heading;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    camState.heading += d * 0.08;
-    // câmera mais alta e afastada, como no GTA: esconde os defeitos do mapa no nível do chão
-    const back = 10 + Math.abs(car.speed) * 0.06, height = 4.2;
-    const fwd = C.Cartesian3.add(
-      C.Cartesian3.multiplyByScalar(north, Math.cos(camState.heading), new C.Cartesian3()),
-      C.Cartesian3.multiplyByScalar(east, Math.sin(camState.heading), new C.Cartesian3()), new C.Cartesian3());
-    const eye = C.Cartesian3.add(pos,
-      C.Cartesian3.add(C.Cartesian3.multiplyByScalar(fwd, -back, new C.Cartesian3()),
-        C.Cartesian3.multiplyByScalar(up, height, new C.Cartesian3()), new C.Cartesian3()), new C.Cartesian3());
-    const target = C.Cartesian3.add(pos, C.Cartesian3.multiplyByScalar(up, 1.1 + Math.sin(t * 23) * shake * 4, new C.Cartesian3()), new C.Cartesian3());
-    const dir = C.Cartesian3.normalize(C.Cartesian3.subtract(target, eye, new C.Cartesian3()), new C.Cartesian3());
-    scene.camera.setView({ destination: eye, orientation: { direction: dir, up } });
-  }
-}
-
-function hudUpdate() {
+  // câmera: zoom = sensação de avançar; balanço = asfalto
+  const p = Math.max(0, car.progress);
+  const ease = p * p * (3 - 2 * p);
+  const zoom = 1 + ease * 0.9;
   const kmh = Math.abs(car.speed) * 3.6;
-  let gear = 'N', rpm = 0.15;
-  if (car.speed < -0.3) { gear = 'R'; rpm = 0.2 + kmh / 30; }
-  else if (kmh > 0.5) {
-    let i = 1;
-    while (kmh > CAR.gears[i]) i++;
-    gear = String(i);
-    rpm = 0.2 + 0.8 * (kmh - CAR.gears[i - 1]) / (CAR.gears[i] - CAR.gears[i - 1]);
-  }
+  const shake = Math.min(1, kmh / 70);
+  const pitch = -2 + Math.sin(now / 1000 * 17) * 0.35 * shake + (gas ? -0.6 : 0) + (brk && v > 1 ? 1.2 : 0);
+  const pov = { heading: ((car.heading % 360) + 360) % 360, pitch };
+  const k = pov.heading.toFixed(1) + pov.pitch.toFixed(2) + zoom.toFixed(3);
+  if (pano && k !== lastPov) { lastPov = k; pano.setPov(pov); pano.setZoom(zoom); }
+
+  // painel
+  let gear = 'N', rpm = 0.12;
+  if (car.speed < -0.3) { gear = 'R'; rpm = 0.2 + kmh / 20; }
+  else if (kmh > 0.5) { let i = 1; while (kmh > GEARS[i]) i++; gear = String(i); rpm = 0.2 + 0.8 * (kmh - GEARS[i - 1]) / (GEARS[i] - GEARS[i - 1]); }
   $('kmh').textContent = kmh.toFixed(0);
   $('gear').textContent = 'km/h · ' + gear;
-  updateSound(Math.min(1, rpm), Math.max(car.gas, keys['arrowup'] || keys['w'] || 0));
+  $('wheel').style.transform = 'translateX(-50%) rotate(' + (car.steer * 120).toFixed(1) + 'deg)';
+  $('vig').style.opacity = (0.35 + shake * 0.45).toFixed(2);
+  sound(Math.min(1, rpm), gas);
+  requestAnimationFrame(loop);
 }
 
-function tick() {
-  const now = performance.now() / 1000;
-  const dt = lastT ? Math.min(0.05, now - lastT) : 0.016;
-  lastT = now;
-  if (ready) {
-    physics(dt);
-    placeCarAndCamera(now);
-    hudUpdate();
-  }
-}
-
-/* ================= começar ================= */
-async function start() {
-  const key = $('key').value.trim(), place = $('place').value.trim();
-  if (!key) { $('info').textContent = 'Coloque a sua chave da API primeiro.'; return; }
-  if (!place) { $('info').textContent = 'Escolha onde começar.'; return; }
-  store.set('svr_key', key); store.set('drv_place', place);
-  startSound();
-  $('info').textContent = 'Carregando o mapa 3D…';
-  try {
-    const loc = await findLocation(place, key);
-    await setupWorld(key);
-    setAfternoon(loc.lng);
-    car.lon = C.Math.toRadians(loc.lng);
-    car.lat = C.Math.toRadians(loc.lat);
-
-    // câmera no alto enquanto as ruas carregam
-    scene.camera.setView({ destination: C.Cartesian3.fromDegrees(loc.lng, loc.lat, 350), orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 } });
-    $('menu').style.display = 'none';
-    $('hud').style.display = 'block';
-    say('Carregando as ruas…', 0);
-
-    const carto = [C.Cartographic.fromDegrees(loc.lng, loc.lat)];
-    await new Promise(r => setTimeout(r, 2500));
-    const [res] = await scene.sampleHeightMostDetailed(carto);
-    car.h = (res && isFinite(res.height)) ? res.height : 0;
-    camState.heading = car.heading;
-    await loadCar();
-    viewer.scene.preRender.addEventListener(tick);
-    ready = true;
-    say('Pronto! Acelere com o botão da direita e arraste à esquerda para virar.', 4000);
-  } catch (e) {
-    $('menu').style.display = 'flex';
-    $('hud').style.display = 'none';
-    $('info').textContent = (e && e.message) ? 'Erro: ' + e.message : 'Não consegui carregar o mapa. Confira a chave e se a "Map Tiles API" está ativada.';
-  }
-}
-$('go').onclick = start;
-
-/* ================= botões do topo ================= */
-$('bCam').onclick = () => {
-  if (!carModel) { say('Sem modelo de carro: só a visão do motorista.'); return; }
-  camMode = camMode === 'chase' ? 'driver' : 'chase';
-  $('bCam').textContent = camMode === 'chase' ? 'Câmera: trás' : 'Câmera: motorista';
-};
+/* ---------- menu ---------- */
+$('bMenu').onclick = () => { const o = $('top').classList.toggle('open'); $('bMenu').textContent = o ? 'Fechar' : 'Menu'; };
 $('bTilt').onclick = async () => {
   if (!tilt && !(await askMotion())) { say('Sem permissão para o giroscópio.'); return; }
-  tilt = !tilt;
-  tiltZero = lastBeta;
-  car.steerIn = 0;
+  tilt = !tilt; tiltZero = lastBeta; car.steerIn = 0;
   $('bTilt').textContent = tilt ? 'Volante: inclinar' : 'Volante: toque';
   $('bTilt').classList.toggle('on', tilt);
   if (tilt) say('Segure o celular reto e incline como um volante.');
 };
-$('bShadow').onclick = () => {
-  viewer.shadows = !viewer.shadows;
-  $('bShadow').classList.toggle('on', viewer.shadows);
-  if (viewer.shadows) say('Sombras ligadas: mais bonito, porém mais pesado.');
+$('bDash').onclick = () => {
+  const c = $('cockpit'), off = c.style.display !== 'none';
+  c.style.display = off ? 'none' : 'block';
+  document.body.classList.toggle('nodash', off);
+  setTimeout(() => google.maps.event.trigger(pano, 'resize'), 50);
+  $('bDash').textContent = off ? 'Painel: desligado' : 'Painel: ligado';
 };
-$('bSound').onclick = () => {
-  soundOn = !soundOn;
-  if (audio) audio.ctx.resume();
-  $('bSound').classList.toggle('on', soundOn);
-};
-$('bQual').onclick = () => {
-  qIx = (qIx + 1) % quality.length;
-  if (tiles) tiles.maximumScreenSpaceError = quality[qIx][1];
-  $('bQual').textContent = 'Qualidade: ' + quality[qIx][0];
-};
+$('bSound').onclick = () => { soundOn = !soundOn; if (audio) audio.ctx.resume(); $('bSound').classList.toggle('on', soundOn); };
 $('bExit').onclick = () => location.reload();
-$('bMenu').onclick = () => {
-  const open = $('top').classList.toggle('open');
-  $('bMenu').textContent = open ? 'Fechar' : 'Menu';
-};
 }
 </script>
 </body>

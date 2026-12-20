@@ -5,20 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Ruas do Mundo - Street View</title>
+<title>Cidade Livre</title>
 <style>
   :root{--ink:#f4f7fb;--accent:#ff5a36;--bg:#10141a}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-  /* a foto termina acima do painel, para o logo e os créditos do Google ficarem sempre visíveis */
-  /* o Google troca o "position" da div da foto; por isso ela fica dentro de uma moldura fixa */
-  #frame{position:fixed;inset:0 0 26vh 0;background:#000}
-  body.nodash #frame{inset:0}
-  #pano{width:100%;height:100%}
-  #block{position:fixed;inset:0;z-index:2}
-  #vig{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 45%,rgba(0,0,0,.55) 100%);opacity:.4;transition:opacity .3s}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #menu{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:22px;padding-top:max(22px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:12px}
-  #menu h1{margin:0;font-size:34px;line-height:1.05}
+  #menu h1{margin:0;font-size:36px;line-height:1.05}
   #menu p{margin:0;opacity:.8}
   input,button{font:inherit;font-size:17px;border-radius:14px;border:0;min-height:50px;padding:12px 14px}
   input{background:#fff;color:#000;width:100%}
@@ -27,98 +21,73 @@
   .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .row button{font-size:15px}
   small{opacity:.7}
-
-  /* painel do carro */
-  #cockpit{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:170px;z-index:4;display:none;pointer-events:none}
-  #dash{position:absolute;inset:0;width:100%;height:100%}
-  #wheel{position:absolute;left:50%;bottom:-55%;width:min(48vh,58vw);aspect-ratio:1;transform:translateX(-50%);transition:transform .05s linear;opacity:.92}
-  #gauge{position:absolute;left:max(16px,env(safe-area-inset-left));top:38%;width:110px;text-align:center;text-shadow:0 1px 4px #000}
-  @media (orientation:portrait){#steerPad{height:40%}}
-  #gauge b{display:block;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
-  #gauge span{font-size:12px;opacity:.85}
-  #steerPad{position:fixed;left:0;bottom:0;width:42%;height:55%;z-index:6;display:none}
-  #pedals{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:none;gap:10px}
-  #pedals button{width:78px;height:104px;border-radius:16px;font-size:13px;font-weight:700;background:#000b;border:2px solid #fff6;padding:6px}
-  #pedals button.down{background:var(--accent);border-color:var(--accent)}
-  #top{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:7;display:none;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
+  #hud{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}
+  #speed{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:150px;text-align:right;text-shadow:0 2px 6px #000a}
+  #speed b{display:block;font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
+  #speed span{font-size:14px;opacity:.85}
+  #msg{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:#000b;padding:6px 12px;border-radius:10px;font-size:14px;max-width:80%;text-align:center;display:none}
+  #top{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
   #top button{min-height:40px;padding:6px 10px;font-size:13px;background:#000a;border:1px solid #fff4}
   #top button.on{background:var(--accent);border-color:var(--accent)}
   #top button.x{display:none}
   #top.open button.x{display:block}
-  #msg{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:7;background:#000b;padding:6px 12px;border-radius:10px;font-size:14px;max-width:70%;text-align:center;display:none}
-  #street{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:7;font-size:13px;background:#0008;padding:4px 10px;border-radius:8px;display:none;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #osm{position:absolute;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));font-size:11px;opacity:.8;background:#0006;padding:2px 6px;border-radius:6px;pointer-events:auto}
+  #osm a{color:#fff}
+  #wheelPad{position:absolute;left:0;bottom:0;width:45%;height:55%;pointer-events:auto}
+  #wheel{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:28px;width:118px;height:118px;border-radius:50%;border:10px solid #fffa;box-shadow:0 2px 8px #0008}
+  #wheel::after{content:"";position:absolute;left:50%;top:50%;width:70%;height:10px;margin:-5px 0 0 -35%;background:#fffa;border-radius:5px}
+  #pedals{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:12px;pointer-events:auto}
+  #pedals button{width:84px;height:108px;border-radius:18px;font-size:14px;font-weight:700;background:#000b;border:2px solid #fff6;padding:6px}
+  #pedals button.down{background:var(--accent);border-color:var(--accent)}
 </style>
 </head>
 <body>
 
-<div id="frame"><div id="pano"></div></div>
-<div id="block"></div>
-<div id="vig"></div>
-
 <div id="menu">
-  <h1>Ruas do Mundo</h1>
-  <p>Dirija pelas fotos reais do Street View, de dentro do carro.</p>
-  <label for="key"><small>Chave da API do Google (precisa da "Maps JavaScript API" ativada)</small></label>
-  <input id="key" type="text" autocomplete="off" placeholder="AIza...">
-  <label for="place"><small>Onde começar: endereço ou coordenadas</small></label>
-  <input id="place" type="text" placeholder="Ex.: Avenida Beira-Mar, Fortaleza">
+  <h1>Cidade Livre</h1>
+  <p>Dirija pelas ruas e prédios reais de qualquer cidade do mundo. Grátis, sem chave e sem cartão.</p>
+  <label for="place"><small>Onde começar: endereço, cidade ou coordenadas</small></label>
+  <input id="place" type="text" placeholder="Ex.: Avenida Santos Dumont, Fortaleza">
   <div class="row">
     <button data-ll="40.7580,-73.9855">Nova York</button>
-    <button data-ll="8.9736,-79.5296">Cidade do Panamá</button>
+    <button data-ll="8.9810,-79.5250">Cidade do Panamá</button>
     <button data-ll="43.6476,-79.3870">Toronto</button>
-    <button data-ll="-3.7244,-38.4927">Fortaleza</button>
+    <button data-ll="-3.7390,-38.4960">Fortaleza</button>
   </div>
   <button class="main" id="go">Dirigir</button>
-  <small id="info">Use o celular deitado. "Adicionar à Tela de Início" no Safari deixa em tela cheia.</small>
+  <small id="info">Use o celular deitado. Os dados do mapa vêm do OpenStreetMap e levam alguns segundos para carregar.</small>
 </div>
 
-<div id="street"></div>
-<div id="msg"></div>
-
-<div id="cockpit">
-  <svg id="dash" viewBox="0 0 1000 340" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="dg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2a2d33"/><stop offset=".25" stop-color="#16181c"/><stop offset="1" stop-color="#08090b"/>
-      </linearGradient>
-      <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#5b606a" stop-opacity=".9"/><stop offset="1" stop-color="#5b606a" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-    <path d="M0 120 Q500 40 1000 120 L1000 340 L0 340 Z" fill="url(#dg)"/>
-    <path d="M0 120 Q500 40 1000 120 L1000 132 Q500 54 0 132 Z" fill="url(#hl)"/>
-    <path d="M380 150 Q500 120 620 150 L610 230 Q500 210 390 230 Z" fill="#0c0d10" stroke="#30343b" stroke-width="2"/>
-  </svg>
-  <svg id="wheel" viewBox="0 0 200 200" aria-hidden="true">
-    <circle cx="100" cy="100" r="86" fill="none" stroke="#1b1c20" stroke-width="20"/>
-    <circle cx="100" cy="100" r="86" fill="none" stroke="#3a3d44" stroke-width="3" stroke-dasharray="2 6"/>
-    <path d="M18 100 Q100 120 182 100" fill="none" stroke="#1b1c20" stroke-width="16"/>
-    <path d="M100 112 L100 186" stroke="#1b1c20" stroke-width="16"/>
-    <circle cx="100" cy="106" r="24" fill="#24262b" stroke="#41454d" stroke-width="2"/>
-    <rect x="96" y="12" width="8" height="12" rx="2" fill="#c33"/>
-  </svg>
-  <div id="gauge"><b id="kmh">0</b><span id="gear">km/h · N</span></div>
+<div id="hud">
+  <div id="osm">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></div>
+  <div id="msg"></div>
+  <div id="top">
+    <button id="bMenu">Menu</button>
+    <button class="x" id="bCam">Câmera: trás</button>
+    <button class="x" id="bTilt">Volante: toque</button>
+    <button class="x on" id="bShadow">Sombras</button>
+    <button class="x on" id="bSound">Som</button>
+    <button class="x" id="bExit">Sair</button>
+  </div>
+  <div id="speed"><b id="kmh">0</b><span id="gear">km/h · N</span></div>
+  <div id="wheelPad"><div id="wheel"></div></div>
+  <div id="pedals">
+    <button id="pBrake">FREIO<br>/ RÉ</button>
+    <button id="pGas">ACELERAR</button>
+  </div>
 </div>
 
-<div id="steerPad"></div>
-<div id="pedals">
-  <button id="pBrake">FREIO<br>/ RÉ</button>
-  <button id="pGas">ACELERAR</button>
-</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-<div id="top">
-  <button id="bMenu">Menu</button>
-  <button class="x" id="bTilt">Volante: toque</button>
-  <button class="x" id="bDash" >Painel: ligado</button>
-  <button class="x on" id="bSound">Som</button>
-  <button class="x" id="bExit">Sair</button>
-</div>
-
-<script>
-{
 const $ = id => document.getElementById(id);
 let msgT;
-function say(t, ms = 2500) {
+function say(t, ms = 3000) {
   $('msg').textContent = t; $('msg').style.display = 'block';
   clearTimeout(msgT); if (ms) msgT = setTimeout(() => $('msg').style.display = 'none', ms);
 }
@@ -126,128 +95,310 @@ const store = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} }
 };
-$('key').value = store.get('svr_key');
-$('place').value = store.get('sv_place');
+$('place').value = store.get('cl_place');
 document.querySelectorAll('[data-ll]').forEach(b => b.onclick = () => { $('place').value = b.dataset.ll; });
 
-/* ---------- estado do carro ---------- */
-const car = { speed: 0, heading: 0, steer: 0, steerIn: 0, gas: 0, brake: 0, progress: 0 };
-const MAX = 22;          // m/s (~80 km/h): acima disso as fotos não carregam a tempo
-const GAP = 10;          // distância média entre fotos do Street View (m)
-const GEARS = [0, 18, 35, 55, 999];
-let pano, links = [], loading = false, lastLink = 0;
+/* ================= cena ================= */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
 
-/* ---------- Google Maps ---------- */
-function loadMaps(key) {
-  return new Promise((ok, fail) => {
-    if (window.google && google.maps) return ok();
-    window.__init = ok;
-    window.gm_authFailure = () => fail(new Error('Chave recusada. Ative a "Maps JavaScript API" e confira a restrição de sites da chave.'));
-    const s = document.createElement('script');
-    s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&callback=__init';
-    s.onerror = () => fail(new Error('Não consegui carregar o Google Maps.'));
-    document.head.appendChild(s);
-  });
-}
-async function findLocation(text) {
-  const m = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
-  if (m) return { lat: +m[1], lng: +m[2] };
-  const r = await new google.maps.Geocoder().geocode({ address: text });
-  if (!r.results.length) throw new Error('Endereço não encontrado.');
-  const l = r.results[0].geometry.location;
-  return { lat: l.lat(), lng: l.lng() };
-}
+const SKY = new THREE.Color('#b9d3ec');
+const scene = new THREE.Scene();
+scene.background = SKY;
+scene.fog = new THREE.Fog(SKY, 180, 650);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
-/* ---------- começar ---------- */
-async function start() {
-  const key = $('key').value.trim(), place = $('place').value.trim();
-  if (!key) { $('info').textContent = 'Coloque a sua chave da API.'; return; }
-  if (!place) { $('info').textContent = 'Escolha onde começar.'; return; }
-  store.set('svr_key', key); store.set('sv_place', place);
-  startSound();
-  $('info').textContent = 'Carregando…';
-  try {
-    await loadMaps(key);
-    const loc = await findLocation(place);
-    const res = await new google.maps.StreetViewService().getPanorama({ location: loc, radius: 150, preference: 'nearest', source: 'outdoor' });
-    const ls = res.data.links || [];
-    car.heading = ls.length ? ls[0].heading : 0;
-    pano = new google.maps.StreetViewPanorama($('pano'), {
-      position: res.data.location.latLng, visible: true,
-      pov: { heading: car.heading, pitch: -2 }, zoom: 1,
-      disableDefaultUI: true, clickToGo: false, linksControl: false, panControl: false,
-      zoomControl: false, addressControl: false, fullscreenControl: false,
-      motionTracking: false, motionTrackingControl: false, showRoadLabels: false,
-      scrollwheel: false, disableDoubleClickZoom: true
-    });
-    pano.addListener('links_changed', () => { links = pano.getLinks() || []; diag.links = links.length; });
-    // diagnóstico na tela por alguns segundos (para descobrir a tela preta)
-    const diag = { status: '…', links: 0 };
-    const d0 = performance.now();
-    (function showDiag() {
-      const r = $('pano').getBoundingClientRect();
-      $('street').textContent = 'Foto: ' + diag.status + ' · ruas: ' + diag.links + ' · área ' + Math.round(r.width) + '×' + Math.round(r.height);
-      if (performance.now() - d0 < 15000) setTimeout(showDiag, 500);
-    })();
-    window.onerror = (m) => say('Erro: ' + m, 0);
-    pano.addListener('status_changed', () => {
-      loading = false;
-      const st = pano.getStatus();
-      diag.status = st;
-      if (st && st !== 'OK') say('O Google não entregou esta foto (' + st + '). Confira se a "Maps JavaScript API" está ativada na chave.', 6000);
-    });
-    window.gm_authFailure = () => say('O Google recusou a chave: ative a "Maps JavaScript API" e libere o site na chave.', 0);
-    pano.addListener('pano_changed', () => {
-      const loc = pano.getLocation();
-      if (loc && loc.shortDescription) { $('street').textContent = loc.shortDescription; }
-    });
-    $('menu').style.display = 'none';
-    for (const id of ['cockpit', 'steerPad', 'street']) $(id).style.display = 'block';
-    for (const id of ['pedals', 'top']) $(id).style.display = 'flex';
-    say('Segure ACELERAR. Arraste à esquerda para virar nas esquinas.', 4000);
-    requestAnimationFrame(loop);
-  } catch (e) {
-    $('info').textContent = (e && e.message) || 'Não achei Street View perto desse lugar.';
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2000);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x5a5048, 1.1));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 400 });
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.MeshStandardMaterial({ color: '#8d9188', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* ================= texturas desenhadas no código ================= */
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+// fachada: cada "ladrilho" = 4 m de largura × 3,2 m (um andar), com uma janela
+const facadeTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#eeeae4'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  const grd = g.createLinearGradient(0, 20, 0, 100);
+  grd.addColorStop(0, '#4a5d70'); grd.addColorStop(0.5, '#7f97ad'); grd.addColorStop(1, '#3b4a59');
+  g.fillStyle = grd; g.fillRect(22, 24, 84, 70);
+  g.fillStyle = '#d9d4cc'; g.fillRect(62, 24, 4, 70);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(18, 94, 92, 6);
+});
+const roofTex = canvasTex(64, 64, (g, w, h) => {
+  g.fillStyle = '#9a9690'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+});
+const roadTex = canvasTex(64, 256, (g, w, h) => {
+  g.fillStyle = '#3c3d40'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1500; i++) { const v = 50 + Math.random() * 30; g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+  g.fillStyle = '#e8e6df'; g.fillRect(2, 0, 2, h); g.fillRect(w - 4, 0, 2, h);   // bordas
+  g.fillStyle = '#e9c548'; g.fillRect(w / 2 - 2, 0, 4, h * 0.55);               // faixa central tracejada
+});
+
+const wallMat = new THREE.MeshStandardMaterial({ map: facadeTex, vertexColors: true, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide });
+const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.95, side: THREE.DoubleSide });
+const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const parkMat = new THREE.MeshStandardMaterial({ color: '#6f9a55', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+const waterMat = new THREE.MeshStandardMaterial({ color: '#3d7cab', roughness: 0.15, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+
+/* ================= coordenadas: graus -> metros ================= */
+let LAT0 = 0, LON0 = 0, COS0 = 1;
+const toXZ = (lat, lon) => [(lon - LON0) * COS0 * 111320, -(lat - LAT0) * 110540];
+const toLL = (x, z) => [LAT0 - z / 110540, LON0 + x / (COS0 * 111320)];
+
+/* ================= baixar dados do OpenStreetMap ================= */
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function fetchOSM(lat, lon, r) {
+  const dLat = r / 110540, dLon = r / (111320 * Math.cos(lat * Math.PI / 180));
+  const b = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(v => v.toFixed(6)).join(',');
+  const q = `[out:json][timeout:30];(way["building"](${b});way["highway"](${b});way["natural"="water"](${b});way["leisure"="park"](${b});way["landuse"="grass"](${b}););out geom;`;
+  let lastErr;
+  for (const s of SERVERS) {
+    try {
+      const res = await fetch(s, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (!res.ok) throw new Error('servidor ' + res.status);
+      return (await res.json()).elements || [];
+    } catch (e) { lastErr = e; }
   }
+  throw lastErr || new Error('sem resposta');
 }
-$('go').onclick = start;
 
-/* ---------- próxima foto: a rua mais alinhada com a direção do carro ---------- */
-const diff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
-function pickLink(dir) {
-  let best = null, bd = 65;
-  for (const l of links) {
-    const d = Math.abs(diff(l.heading, dir));
-    if (d < bd) { bd = d; best = l; }
+/* ================= construir a cidade ================= */
+const ROADW = { motorway: 14, trunk: 13, primary: 12, secondary: 10, tertiary: 9, residential: 7, unclassified: 7, living_street: 6, service: 4.5, motorway_link: 7, trunk_link: 7, primary_link: 7, secondary_link: 6, tertiary_link: 6, pedestrian: 5, footway: 2.2, path: 2, cycleway: 2.2, steps: 2 };
+const DRIVABLE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
+const TINTS = ['#f2ede4', '#e4dccf', '#d6cfc6', '#c9c4bd', '#e8d7c0', '#cfa68a', '#b98f76', '#dfe4e8', '#c3ccd4', '#efe6d2'];
+const seen = new Set();
+const buildings = [];          // para colisão: { pts:[x,z,...], minX, maxX, minZ, maxZ }
+const grid = new Map();        // células de 40 m -> índices de prédios
+const roadPts = [];            // pontos de ruas dirigíveis (para nascer na rua)
+const CELL = 40;
+
+const hash = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
+function buildChunk(elements) {
+  const W = { p: [], n: [], uv: [], c: [] }, R = { p: [], n: [], uv: [] };
+  const RD = { p: [], n: [], uv: [] }, PK = { p: [], n: [] }, WT = { p: [], n: [] };
+  const col = new THREE.Color();
+
+  for (const el of elements) {
+    if (el.type !== 'way' || !el.geometry || seen.has(el.id)) continue;
+    seen.add(el.id);
+    const t = el.tags || {};
+    const pts = el.geometry.map(g => toXZ(g.lat, g.lon));
+
+    if (t.building) {
+      if (pts.length < 4) continue;
+      pts.pop(); // o último ponto repete o primeiro
+      let h = parseFloat(t.height);
+      if (!isFinite(h)) { const lv = parseFloat(t['building:levels']); h = isFinite(lv) ? lv * 3.2 : 6 + Math.floor(hash(el.id) * 4) * 3.2; }
+      h = Math.max(3, Math.min(h, 450));
+      col.set(TINTS[Math.floor(hash(el.id + 7) * TINTS.length)]);
+      // paredes
+      let cx = 0, cz = 0; for (const [x, z] of pts) { cx += x; cz += z; } cx /= pts.length; cz /= pts.length;
+      let u = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+        const len = Math.hypot(bx - ax, bz - az); if (len < 0.01) continue;
+        let nx = (bz - az) / len, nz = -(bx - ax) / len;
+        if (nx * ((ax + bx) / 2 - cx) + nz * ((az + bz) / 2 - cz) < 0) { nx = -nx; nz = -nz; }
+        const u0 = u / 4, u1 = (u + len) / 4, v1 = h / 3.2; u += len;
+        W.p.push(ax, 0, az, bx, 0, bz, bx, h, bz, ax, 0, az, bx, h, bz, ax, h, az);
+        for (let k = 0; k < 6; k++) { W.n.push(nx, 0, nz); W.c.push(col.r, col.g, col.b); }
+        W.uv.push(u0, 0, u1, 0, u1, v1, u0, 0, u1, v1, u0, v1);
+      }
+      // telhado
+      const contour = pts.map(([x, z]) => new THREE.Vector2(x, z));
+      const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+      for (const tri of tris) for (const i of tri) { R.p.push(pts[i][0], h, pts[i][1]); R.n.push(0, 1, 0); R.uv.push(pts[i][0] / 8, pts[i][1] / 8); }
+      // colisão
+      const flat = pts.flat();
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+      const idx = buildings.push({ pts: flat, minX, maxX, minZ, maxZ }) - 1;
+      for (let gx = Math.floor(minX / CELL); gx <= Math.floor(maxX / CELL); gx++)
+        for (let gz = Math.floor(minZ / CELL); gz <= Math.floor(maxZ / CELL); gz++) {
+          const k = gx + ',' + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(idx);
+        }
+    } else if (t.highway && ROADW[t.highway]) {
+      const w = ROADW[t.highway];
+      const y = DRIVABLE.has(t.highway) ? 0.06 + (w / 1000) : 0.04;
+      let dist = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+        const len = Math.hypot(bx - ax, bz - az); if (len < 0.01) continue;
+        const px = -(bz - az) / len * w / 2, pz = (bx - ax) / len * w / 2;
+        const v0 = dist / 8, v1 = (dist + len) / 8; dist += len;
+        // pequeno prolongamento nas pontas para fechar as emendas
+        const ex = (bx - ax) / len * 0.5, ez = (bz - az) / len * 0.5;
+        const a1 = [ax - ex + px, az - ez + pz], a2 = [ax - ex - px, az - ez - pz], b1 = [bx + ex + px, bz + ez + pz], b2 = [bx + ex - px, bz + ez - pz];
+        RD.p.push(a1[0], y, a1[1], a2[0], y, a2[1], b2[0], y, b2[1], a1[0], y, a1[1], b2[0], y, b2[1], b1[0], y, b1[1]);
+        for (let k = 0; k < 6; k++) RD.n.push(0, 1, 0);
+        RD.uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+        if (DRIVABLE.has(t.highway) && t.highway !== 'service') roadPts.push([ax, az, Math.atan2(bx - ax, -(bz - az))]);
+      }
+    } else if ((t.natural === 'water' || t.leisure === 'park' || t.landuse === 'grass') && pts.length > 3) {
+      pts.pop();
+      const T = t.natural === 'water' ? WT : PK, y = 0.03;
+      const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+      for (const tri of tris) for (const i of tri) { T.p.push(pts[i][0], y, pts[i][1]); T.n.push(0, 1, 0); }
+    }
   }
-  return best;
+
+  const group = new THREE.Group();
+  const mk = (d, mat, opts = {}) => {
+    if (!d.p.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3));
+    if (d.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
+    if (d.c) g.setAttribute('color', new THREE.Float32BufferAttribute(d.c, 3));
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = !!opts.cast; m.receiveShadow = true;
+    group.add(m);
+  };
+  mk(W, wallMat, { cast: true }); mk(R, roofMat, { cast: true });
+  mk(RD, roadMat); mk(PK, parkMat); mk(WT, waterMat);
+  scene.add(group);
 }
 
-/* ---------- controles ---------- */
+/* ================= o carro ================= */
+function makeCar() {
+  const car = new THREE.Group();
+  const paint = new THREE.MeshPhysicalMaterial({ color: '#b3121a', metalness: 0.6, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#1a2430', metalness: 0.9, roughness: 0.05 });
+  const black = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.6 });
+  const chrome = new THREE.MeshStandardMaterial({ color: '#ccc', metalness: 1, roughness: 0.2 });
+  const add = (geo, mat, x, y, z, parent = car) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+
+  add(new RoundedBoxGeometry(1.86, 0.62, 4.5, 4, 0.22), paint, 0, 0.62, 0);
+  add(new RoundedBoxGeometry(1.6, 0.56, 2.3, 4, 0.25), glass, 0, 1.15, 0.25);
+  add(new RoundedBoxGeometry(1.64, 0.08, 2.0, 2, 0.04), paint, 0, 1.44, 0.3);
+  add(new THREE.BoxGeometry(1.9, 0.22, 4.4), black, 0, 0.36, 0);
+  const lightF = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff6d8', emissiveIntensity: 1.5 });
+  const lightR = new THREE.MeshStandardMaterial({ color: '#600', emissive: '#ff1a1a', emissiveIntensity: 0.6 });
+  add(new THREE.BoxGeometry(0.42, 0.12, 0.05), lightF, -0.62, 0.72, -2.26);
+  add(new THREE.BoxGeometry(0.42, 0.12, 0.05), lightF, 0.62, 0.72, -2.26);
+  const tl = [add(new THREE.BoxGeometry(0.5, 0.12, 0.05), lightR, -0.6, 0.74, 2.26), add(new THREE.BoxGeometry(0.5, 0.12, 0.05), lightR, 0.6, 0.74, 2.26)];
+
+  const wheels = [];
+  const tire = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 24); tire.rotateZ(Math.PI / 2);
+  const rim = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 12); rim.rotateZ(Math.PI / 2);
+  for (const [x, z] of [[-0.86, -1.42], [0.86, -1.42], [-0.86, 1.42], [0.86, 1.42]]) {
+    const pivot = new THREE.Group(); pivot.position.set(x, 0.36, z); car.add(pivot);
+    const spin = new THREE.Group(); pivot.add(spin);
+    add(tire, black, 0, 0, 0, spin); add(rim, chrome, 0, 0, 0, spin);
+    wheels.push({ pivot, spin, front: z < 0 });
+  }
+  scene.add(car);
+  return { group: car, wheels, brakeLights: lightR };
+}
+
+/* ================= física ================= */
+const S = { x: 0, z: 0, heading: 0, speed: 0, steer: 0, steerIn: 0, gas: 0, brake: 0 };
+const MAXV = 46, BRAKE = 9.5;
+const GEARS = [0, 20, 40, 65, 95, 130, 999];
+
+function pointIn(px, pz, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const xi = pts[i], zi = pts[i + 1], xj = pts[j], zj = pts[j + 1];
+    if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function hitsBuilding(x, z, h) {
+  const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
+  const probes = [[2.1, 0.85], [2.1, -0.85], [-2.1, 0.85], [-2.1, -0.85], [2.25, 0]];
+  for (const [f, r] of probes) {
+    const px = x + fx * f + rx * r, pz = z + fz * f + rz * r;
+    const cell = grid.get(Math.floor(px / CELL) + ',' + Math.floor(pz / CELL));
+    if (!cell) continue;
+    for (const i of cell) {
+      const b = buildings[i];
+      if (px < b.minX || px > b.maxX || pz < b.minZ || pz > b.maxZ) continue;
+      if (pointIn(px, pz, b.pts)) return true;
+    }
+  }
+  return false;
+}
+
+let bumpT = 0;
+function physics(dt) {
+  const gas = Math.max(S.gas, keys['arrowup'] || keys['w'] || 0);
+  const brk = Math.max(S.brake, keys['arrowdown'] || keys['s'] || 0);
+  let steerIn = S.steerIn;
+  if (keys['arrowleft'] || keys['a']) steerIn = -1;
+  if (keys['arrowright'] || keys['d']) steerIn = 1;
+  const v = S.speed;
+  if (gas) S.speed += (v < 0 ? 9 : 4.6 * Math.max(0, 1 - v / MAXV)) * dt;
+  if (brk) S.speed -= (v > 0.4 ? BRAKE : 3) * dt;
+  const drag = 0.3 + 0.0009 * v * v;
+  S.speed -= Math.sign(v) * Math.min(Math.abs(S.speed), drag * dt * (gas || brk ? 0.6 : 2.2));
+  S.speed = Math.max(-9, Math.min(MAXV, S.speed));
+
+  S.steer += (steerIn - S.steer) * Math.min(1, dt * 6);
+  const ang = S.steer * 0.6 / (1 + Math.abs(S.speed) / 12);
+  const nh = S.heading + S.speed / 2.7 * Math.tan(ang) * dt;
+  const d = S.speed * dt;
+  const nx = S.x + Math.sin(nh) * d, nz = S.z - Math.cos(nh) * d;
+  bumpT -= dt;
+  if (hitsBuilding(nx, nz, nh)) {
+    const kmh = Math.abs(S.speed) * 3.6;
+    if (bumpT <= 0) { if (kmh > 12) say('Bateu a ' + kmh.toFixed(0) + ' km/h!', 1400); if (navigator.vibrate && kmh > 8) navigator.vibrate(100); bumpT = 0.5; }
+    S.speed = -S.speed * 0.25;
+    S.heading = nh;
+    return;
+  }
+  S.x = nx; S.z = nz; S.heading = nh;
+}
+
+/* ================= controles ================= */
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; });
 let pad = null, tilt = false, tiltZero = 0, lastBeta = 0;
-const sp = $('steerPad');
-sp.addEventListener('pointerdown', e => { pad = { id: e.pointerId, x: e.clientX }; sp.setPointerCapture(e.pointerId); });
-sp.addEventListener('pointermove', e => { if (pad && e.pointerId === pad.id && !tilt) car.steerIn = Math.max(-1, Math.min(1, (e.clientX - pad.x) / 80)); });
-const up = () => { pad = null; if (!tilt) car.steerIn = 0; };
-sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
-
+const wp = $('wheelPad');
+wp.addEventListener('pointerdown', e => { pad = { id: e.pointerId, x: e.clientX }; wp.setPointerCapture(e.pointerId); });
+wp.addEventListener('pointermove', e => { if (pad && e.pointerId === pad.id && !tilt) S.steerIn = Math.max(-1, Math.min(1, (e.clientX - pad.x) / 80)); });
+const wup = () => { pad = null; if (!tilt) S.steerIn = 0; };
+wp.addEventListener('pointerup', wup); wp.addEventListener('pointercancel', wup);
 function pedal(btn, prop) {
-  const on = e => { car[prop] = 1; btn.classList.add('down'); e.preventDefault(); };
-  const off = () => { car[prop] = 0; btn.classList.remove('down'); };
+  const on = e => { S[prop] = 1; btn.classList.add('down'); e.preventDefault(); };
+  const off = () => { S[prop] = 0; btn.classList.remove('down'); };
   btn.addEventListener('pointerdown', on);
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(ev, off);
 }
 pedal($('pGas'), 'gas'); pedal($('pBrake'), 'brake');
-
-const keys = {};
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; });
-
 addEventListener('deviceorientation', e => {
   if (e.beta === null) return;
-  const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
-  lastBeta = (ang === 90 ? 1 : -1) * e.beta;
-  if (tilt) car.steerIn = Math.max(-1, Math.min(1, (lastBeta - tiltZero) / 28));
+  const a = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
+  lastBeta = (a === 90 ? 1 : -1) * e.beta;
+  if (tilt) S.steerIn = Math.max(-1, Math.min(1, (lastBeta - tiltZero) / 28));
 });
 async function askMotion() {
   try {
@@ -257,7 +408,7 @@ async function askMotion() {
   } catch { return false; }
 }
 
-/* ---------- som do motor ---------- */
+/* ================= som ================= */
 let audio = null, soundOn = true;
 function startSound() {
   try {
@@ -280,95 +431,140 @@ function sound(rpm, thr) {
   audio.g.gain.setTargetAtTime(soundOn ? 0.05 + thr * 0.07 : 0, t, 0.1);
 }
 
-/* ---------- laço principal ---------- */
-let last = performance.now(), lastPov = '';
-function loop(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  const gas = Math.max(car.gas, keys['arrowup'] || keys['w'] || 0);
-  const brk = Math.max(car.brake, keys['arrowdown'] || keys['s'] || 0);
-  let steerIn = car.steerIn;
-  if (keys['arrowleft'] || keys['a']) steerIn = -1;
-  if (keys['arrowright'] || keys['d']) steerIn = 1;
-
-  // velocidade
-  const v = car.speed;
-  if (gas) car.speed += 3.2 * Math.max(0, 1 - v / MAX) * dt;
-  if (brk) car.speed -= (v > 0.3 ? 8 : 2.5) * dt;
-  if (!gas && !brk) car.speed -= Math.sign(v) * Math.min(Math.abs(v), (0.6 + 0.002 * v * v) * dt);
-  car.speed = Math.max(-5, Math.min(MAX, car.speed));
-
-  // volante: gira a direção do carro (mais rápido quando anda devagar, como um carro de verdade)
-  car.steer += (steerIn - car.steer) * Math.min(1, dt * 6);
-  const moving = Math.abs(car.speed) > 0.3;
-  if (moving) car.heading += car.steer * 55 * dt * Math.sign(car.speed) / (1 + Math.abs(car.speed) / 14);
-  else car.heading += car.steer * 25 * dt; // parado: olha para os lados
-
-  // avançar pelas fotos
-  if (moving && pano) {
-    car.progress += car.speed * dt / GAP;
-    if (car.progress >= 1 || car.progress <= -0.6) {
-      const forward = car.progress > 0;
-      const dir = forward ? car.heading : car.heading + 180;
-      const l = pickLink(dir);
-      if (l && !loading) {
-        loading = true;
-        pano.setPano(l.pano);
-        // segue a curva da rua sozinho, a não ser que você esteja virando
-        if (Math.abs(car.steer) < 0.25) car.heading += diff(forward ? l.heading : l.heading + 180, car.heading) * 0.6;
-        car.progress = forward ? 0.12 : 0;
-        setTimeout(() => { loading = false; }, 400);
-      } else if (!l) {
-        car.progress = Math.max(-0.6, Math.min(1, car.progress));
-        car.speed *= 0.9;
-        if (Math.abs(car.speed) < 1) say('Fim da rua nessa direção: vire o volante.');
-      } else {
-        car.progress = forward ? 1 : -0.6;
-      }
-    }
+/* ================= carregar mais cidade enquanto você dirige ================= */
+const RADIUS = 600;
+let loadCenter = [0, 0], loadingMore = false;
+async function loadAround(x, z, first) {
+  loadingMore = true;
+  const [lat, lon] = toLL(x, z);
+  try {
+    const els = await fetchOSM(lat, lon, RADIUS);
+    buildChunk(els);
+    loadCenter = [x, z];
+    if (!first) say('Mais ruas carregadas.', 1200);
+  } catch (e) {
+    if (first) throw e;
+    say('Não consegui carregar mais ruas agora. Tentando de novo depois…', 2500);
+    loadCenter = [x, z]; // evita repetir na hora; tenta quando andar mais
   }
-
-  // câmera: zoom = sensação de avançar; balanço = asfalto
-  const p = Math.max(0, car.progress);
-  const ease = p * p * (3 - 2 * p);
-  const zoom = 1 + ease * 0.9;
-  const kmh = Math.abs(car.speed) * 3.6;
-  const shake = Math.min(1, kmh / 70);
-  const pitch = -2 + Math.sin(now / 1000 * 17) * 0.35 * shake + (gas ? -0.6 : 0) + (brk && v > 1 ? 1.2 : 0);
-  const pov = { heading: ((car.heading % 360) + 360) % 360, pitch };
-  const k = pov.heading.toFixed(1) + pov.pitch.toFixed(2) + zoom.toFixed(3);
-  if (pano && pano.getStatus() === 'OK' && k !== lastPov) { lastPov = k; pano.setPov(pov); pano.setZoom(zoom); }
-
-  // painel
-  let gear = 'N', rpm = 0.12;
-  if (car.speed < -0.3) { gear = 'R'; rpm = 0.2 + kmh / 20; }
-  else if (kmh > 0.5) { let i = 1; while (kmh > GEARS[i]) i++; gear = String(i); rpm = 0.2 + 0.8 * (kmh - GEARS[i - 1]) / (GEARS[i] - GEARS[i - 1]); }
-  $('kmh').textContent = kmh.toFixed(0);
-  $('gear').textContent = 'km/h · ' + gear;
-  $('wheel').style.transform = 'translateX(-50%) rotate(' + (car.steer * 120).toFixed(1) + 'deg)';
-  $('vig').style.opacity = (0.35 + shake * 0.45).toFixed(2);
-  sound(Math.min(1, rpm), gas);
-  requestAnimationFrame(loop);
+  loadingMore = false;
 }
 
-/* ---------- menu ---------- */
+/* ================= começar ================= */
+let car, camMode = 'chase', started = false;
+const camH = { v: 0 };
+
+async function findPlace(text) {
+  const m = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (m) return [+m[1], +m[2]];
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(text));
+  const j = await r.json();
+  if (!j.length) throw new Error('Lugar não encontrado.');
+  return [+j[0].lat, +j[0].lon];
+}
+
+async function start() {
+  const place = $('place').value.trim();
+  if (!place) { $('info').textContent = 'Escolha onde começar.'; return; }
+  store.set('cl_place', place);
+  startSound();
+  $('go').disabled = true;
+  try {
+    $('info').textContent = 'Procurando o lugar…';
+    const [lat, lon] = await findPlace(place);
+    LAT0 = lat; LON0 = lon; COS0 = Math.cos(lat * Math.PI / 180);
+    $('info').textContent = 'Baixando ruas e prédios (pode levar uns 10 segundos)…';
+    await loadAround(0, 0, true);
+    // nasce na rua mais próxima, já virado no sentido da rua
+    let best = null, bd = Infinity;
+    for (const p of roadPts) { const d = p[0] * p[0] + p[1] * p[1]; if (d < bd) { bd = d; best = p; } }
+    if (best) { S.x = best[0]; S.z = best[1]; S.heading = best[2]; }
+    camH.v = S.heading;
+    car = makeCar();
+    $('menu').style.display = 'none';
+    $('hud').style.display = 'block';
+    started = true;
+    say('Acelere com o botão da direita e arraste à esquerda para virar.', 4000);
+  } catch (e) {
+    $('info').textContent = 'Erro: ' + (e.message || e) + '. Tente de novo em alguns segundos.';
+  }
+  $('go').disabled = false;
+}
+$('go').onclick = start;
+
+/* ================= desenho ================= */
+const clock = new THREE.Clock();
+const tmp = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (started) {
+    physics(dt);
+    // carro
+    car.group.position.set(S.x, 0, S.z);
+    car.group.rotation.y = -S.heading;
+    const lean = -S.steer * Math.min(1, Math.abs(S.speed) / 20) * 0.04;
+    car.group.rotation.z = lean;
+    for (const w of car.wheels) {
+      w.spin.rotation.x -= S.speed * dt / 0.36;
+      if (w.front) w.pivot.rotation.y = -S.steer * 0.5;
+    }
+    car.brakeLights.emissiveIntensity = (S.brake || keys['arrowdown'] || keys['s']) ? 2.5 : 0.6;
+    // câmera
+    let d = S.heading - camH.v; d = Math.atan2(Math.sin(d), Math.cos(d));
+    camH.v += d * Math.min(1, dt * 4);
+    if (camMode === 'chase') {
+      const back = 7.5 + Math.abs(S.speed) * 0.06;
+      camera.position.set(S.x - Math.sin(camH.v) * back, 2.9, S.z + Math.cos(camH.v) * back);
+      camera.lookAt(S.x, 1.1, S.z);
+    } else {
+      camera.position.set(S.x + Math.sin(S.heading) * 0.2, 1.2, S.z - Math.cos(S.heading) * 0.2);
+      camera.lookAt(S.x + Math.sin(S.heading) * 20, 1.0, S.z - Math.cos(S.heading) * 20);
+    }
+    car.group.visible = camMode === 'chase';
+    // sol acompanha o carro (sombras sempre por perto)
+    sun.position.set(S.x + 60, 110, S.z + 35);
+    sun.target.position.set(S.x, 0, S.z);
+    // carregar mais cidade
+    if (!loadingMore && Math.hypot(S.x - loadCenter[0], S.z - loadCenter[1]) > RADIUS * 0.55) loadAround(S.x, S.z, false);
+    // painel
+    const kmh = Math.abs(S.speed) * 3.6;
+    let gear = 'N', rpm = 0.12;
+    if (S.speed < -0.3) { gear = 'R'; rpm = 0.2 + kmh / 30; }
+    else if (kmh > 0.5) { let i = 1; while (kmh > GEARS[i]) i++; gear = String(i); rpm = 0.2 + 0.8 * (kmh - GEARS[i - 1]) / (GEARS[i] - GEARS[i - 1]); }
+    $('kmh').textContent = kmh.toFixed(0);
+    $('gear').textContent = 'km/h · ' + gear;
+    sound(Math.min(1, rpm), Math.max(S.gas, keys['arrowup'] || keys['w'] || 0));
+  } else {
+    // menu: câmera girando devagar
+    const t = clock.elapsedTime * 0.1;
+    camera.position.set(Math.cos(t) * 60, 30, Math.sin(t) * 60);
+    camera.lookAt(0, 0, 0);
+  }
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+/* ================= menu do jogo ================= */
 $('bMenu').onclick = () => { const o = $('top').classList.toggle('open'); $('bMenu').textContent = o ? 'Fechar' : 'Menu'; };
+$('bCam').onclick = () => { camMode = camMode === 'chase' ? 'driver' : 'chase'; $('bCam').textContent = camMode === 'chase' ? 'Câmera: trás' : 'Câmera: motorista'; };
 $('bTilt').onclick = async () => {
   if (!tilt && !(await askMotion())) { say('Sem permissão para o giroscópio.'); return; }
-  tilt = !tilt; tiltZero = lastBeta; car.steerIn = 0;
+  tilt = !tilt; tiltZero = lastBeta; S.steerIn = 0;
   $('bTilt').textContent = tilt ? 'Volante: inclinar' : 'Volante: toque';
   $('bTilt').classList.toggle('on', tilt);
   if (tilt) say('Segure o celular reto e incline como um volante.');
 };
-$('bDash').onclick = () => {
-  const c = $('cockpit'), off = c.style.display !== 'none';
-  c.style.display = off ? 'none' : 'block';
-  document.body.classList.toggle('nodash', off);
-  setTimeout(() => google.maps.event.trigger(pano, 'resize'), 50);
-  $('bDash').textContent = off ? 'Painel: desligado' : 'Painel: ligado';
+$('bShadow').onclick = () => {
+  sun.castShadow = !sun.castShadow;
+  $('bShadow').classList.toggle('on', sun.castShadow);
 };
 $('bSound').onclick = () => { soundOn = !soundOn; if (audio) audio.ctx.resume(); $('bSound').classList.toggle('on', soundOn); };
 $('bExit').onclick = () => location.reload();
-}
 </script>
 </body>
 </html>

@@ -29,8 +29,9 @@
   /* painel do carro */
   #cockpit{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:170px;z-index:4;display:none;pointer-events:none}
   #dash{position:absolute;inset:0;width:100%;height:100%}
-  #wheel{position:absolute;left:50%;bottom:-38%;width:62vh;max-width:78vw;aspect-ratio:1;transform:translateX(-50%);transition:transform .05s linear}
-  #gauge{position:absolute;left:50%;bottom:20%;width:120px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 4px #000}
+  #wheel{position:absolute;left:50%;bottom:-55%;width:min(48vh,58vw);aspect-ratio:1;transform:translateX(-50%);transition:transform .05s linear;opacity:.92}
+  #gauge{position:absolute;left:max(16px,env(safe-area-inset-left));top:38%;width:110px;text-align:center;text-shadow:0 1px 4px #000}
+  @media (orientation:portrait){#steerPad{height:40%}}
   #gauge b{display:block;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
   #gauge span{font-size:12px;opacity:.85}
   #steerPad{position:fixed;left:0;bottom:0;width:42%;height:55%;z-index:6;display:none}
@@ -170,15 +171,30 @@ async function start() {
     const ls = res.data.links || [];
     car.heading = ls.length ? ls[0].heading : 0;
     pano = new google.maps.StreetViewPanorama($('pano'), {
-      pano: res.data.location.pano,
+      position: res.data.location.latLng, visible: true,
       pov: { heading: car.heading, pitch: -2 }, zoom: 1,
       disableDefaultUI: true, clickToGo: false, linksControl: false, panControl: false,
       zoomControl: false, addressControl: false, fullscreenControl: false,
       motionTracking: false, motionTrackingControl: false, showRoadLabels: false,
       scrollwheel: false, disableDoubleClickZoom: true
     });
-    pano.addListener('links_changed', () => { links = pano.getLinks() || []; });
-    pano.addListener('status_changed', () => { loading = false; });
+    pano.addListener('links_changed', () => { links = pano.getLinks() || []; diag.links = links.length; });
+    // diagnóstico na tela por alguns segundos (para descobrir a tela preta)
+    const diag = { status: '…', links: 0 };
+    const d0 = performance.now();
+    (function showDiag() {
+      const r = $('pano').getBoundingClientRect();
+      $('street').textContent = 'Foto: ' + diag.status + ' · ruas: ' + diag.links + ' · área ' + Math.round(r.width) + '×' + Math.round(r.height);
+      if (performance.now() - d0 < 15000) setTimeout(showDiag, 500);
+    })();
+    window.onerror = (m) => say('Erro: ' + m, 0);
+    pano.addListener('status_changed', () => {
+      loading = false;
+      const st = pano.getStatus();
+      diag.status = st;
+      if (st && st !== 'OK') say('O Google não entregou esta foto (' + st + '). Confira se a "Maps JavaScript API" está ativada na chave.', 6000);
+    });
+    window.gm_authFailure = () => say('O Google recusou a chave: ative a "Maps JavaScript API" e libere o site na chave.', 0);
     pano.addListener('pano_changed', () => {
       const loc = pano.getLocation();
       if (loc && loc.shortDescription) { $('street').textContent = loc.shortDescription; }
@@ -318,7 +334,7 @@ function loop(now) {
   const pitch = -2 + Math.sin(now / 1000 * 17) * 0.35 * shake + (gas ? -0.6 : 0) + (brk && v > 1 ? 1.2 : 0);
   const pov = { heading: ((car.heading % 360) + 360) % 360, pitch };
   const k = pov.heading.toFixed(1) + pov.pitch.toFixed(2) + zoom.toFixed(3);
-  if (pano && k !== lastPov) { lastPov = k; pano.setPov(pov); pano.setZoom(zoom); }
+  if (pano && pano.getStatus() === 'OK' && k !== lastPov) { lastPov = k; pano.setPov(pov); pano.setZoom(zoom); }
 
   // painel
   let gear = 'N', rpm = 0.12;
